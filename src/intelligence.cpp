@@ -57,7 +57,8 @@ void Window::symbols(){
     editor()->index(symbolIndex);language.sync(editor());
 }
 void Window::startLanguage(){
-    auto tool=settings.value("clangd",Language::detect()).toString();
+    auto bundled=QStandardPaths::findExecutable("clangd",{QFileInfo(compiler->currentData().toString()).absolutePath()});
+    auto tool=settings.value("clangd",bundled.isEmpty()?Language::detect():bundled).toString();
     QStringList flags{"-std="+standard->currentText()};
     flags+=QProcess::splitCommand(settings.value("flags/cppcompiler").toString());
     for(auto dir:project.get("includes").split(QRegularExpression("[;,]"),Qt::SkipEmptyParts))flags<<"-I"+project.path(dir);

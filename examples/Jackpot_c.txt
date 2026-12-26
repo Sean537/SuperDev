@@ -1,0 +1,22 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+int main(void) {
+    srand((unsigned)time(NULL));
+    const int target = rand() % 51;
+    puts("Guess a number from 0 through 50. You have 6 attempts.");
+    for (int left = 6; left > 0; --left) {
+        int guess;
+        printf("%d left > ", left);
+        fflush(stdout);
+        if (scanf("%d", &guess) != 1) return 1;
+        if (guess == target) {
+            puts("Correct!");
+            return 0;
+        }
+        puts(guess < target ? "Too low." : "Too high.");
+    }
+    printf("It was %d.\n", target);
+    return 0;
+}

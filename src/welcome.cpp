@@ -52,22 +52,38 @@ void Window::showFirstRun(){
         configureCompiler(chooser->currentText());dlg.accept();
     });
 #ifdef Q_OS_WIN
-    auto download=new QPushButton(trUI("从官方发布页下载 LLVM-MinGW  ·  x64  /  191 MB","Download LLVM-MinGW from official releases  ·  191 MB"));
+    auto providers=new QComboBox;
+    providers->addItems({"WinLibs   ·   GCC 16.2   ·   276 MB","WinLibs   ·   GCC 16.2 + LLVM 23.1   ·   424 MB","LLVM-MinGW 20261215   ·   191 MB"});
+    layout->addWidget(providers);
+    auto download=new QPushButton(trUI("从官方发布页下载并解压","Download and extract official release"));
     layout->addWidget(download);
-    auto details=new QLabel("github.com/mstorsjo/llvm-mingw   ·   UCRT   ·   20261215   ·   SHA-256");
+    auto details=new QLabel;
+    auto updateSource=[=]{details->setText((providers->currentIndex()==2?QString("github.com/mstorsjo/llvm-mingw"):QString("github.com/brechtsanders/winlibs_mingw"))+"   ·   x64   ·   UCRT   ·   SHA-256");};
+    connect(providers,&QComboBox::currentIndexChanged,&dlg,updateSource);updateSource();
     details->setObjectName("muted");layout->addWidget(details);
     auto progress=new QProgressBar;layout->addWidget(progress);progress->hide();
-    QNetworkAccessManager net;
     QTemporaryDir stage(home+"/compilers/.download-XXXXXX");
+    QNetworkAccessManager net;
     connect(download,&QPushButton::clicked,&dlg,[&]{
         if(!stage.isValid())return warn("下载目录不可写");
-        auto fail=[=](QString msg){status->setText(msg);download->setEnabled(true);use->setEnabled(true);progress->hide();};
+        auto fail=[=](QString msg){providers->setEnabled(true);status->setText(msg);download->setEnabled(true);use->setEnabled(true);progress->hide();};
         auto zip=stage.filePath("toolchain.zip");
         auto archive=new QFile(zip,&dlg);
         if(!archive->open(QFile::WriteOnly))return fail(archive->errorString());
         auto hash=std::make_shared<QCryptographicHash>(QCryptographicHash::Sha256);
         download->setDisabled(true);use->setDisabled(true);progress->show();progress->setRange(0,100);
-        QNetworkRequest req(QUrl("https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip"));
+        providers->setDisabled(true);
+        int selected=providers->currentIndex();
+        const QString base="https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/";
+        const QStringList urls{
+            base+"winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip",
+            base+"winlibs-x86_64-posix-seh-gcc-16.2.0-llvm-23.1.3-mingw-w64ucrt-14.0.0-r3.zip",
+            "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip"};
+        const QList<QByteArray> hashes{
+            "3c69305081e4a647144339a936244fcf7d3d9e558319e1ad7be2cd2886d4b6a1",
+            "1f04e482797dc5f71fe2875cf2b743bfb9f5fd1de0955fdd3118438c0432ba5f",
+            "3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797"};
+        QNetworkRequest req{QUrl(urls[selected])};
         req.setTransferTimeout(60000);
         auto r=net.get(req);
         connect(r,&QNetworkReply::readyRead,&dlg,[=]{auto b=r->readAll();hash->addData(b);if(archive->write(b)!=b.size())r->abort();});
@@ -76,16 +92,18 @@ void Window::showFirstRun(){
         connect(r,&QNetworkReply::finished,&dlg,[=,this,&dlg]{
             archive->close();
             if(r->error()!=QNetworkReply::NoError)return fail(r->errorString());
-            if(hash->result().toHex()!="3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797")return fail("SHA-256 mismatch");
+            if(hash->result().toHex()!=hashes[selected])return fail("SHA-256 mismatch");
             progress->setRange(0,0);status->setText(trUI("正在解压…","Extracting…"));
             auto extract=new QProcess(&dlg);
             connect(extract,&QProcess::errorOccurred,&dlg,[=]{fail(extract->errorString());});
             connect(extract,&QProcess::finished,&dlg,[=,this](int code){
-                auto dest=home+"/compilers/llvm-mingw-20261215";
-                if(code||!QDir().rename(path+"/llvm-mingw-20261215-ucrt-x86_64",dest))return fail("解压失败或同名目录已存在");
-                chooser->setEditText(dest+"/bin/clang++.exe");progress->hide();use->setEnabled(true);status->setText("LLVM-MinGW 20261215");
+                auto dest=home+"/compilers/"+QStringList{"WinLibs-GCC16","WinLibs-GCC16-LLVM23","llvm-mingw-20261215"}.at(selected);
+                auto source=path+(selected==2?"/llvm-mingw-20261215-ucrt-x86_64":"/mingw64");
+                auto binary=selected==2?"/bin/clang++.exe":"/bin/g++.exe";
+                if(code||!QFileInfo::exists(source+binary)||!QDir().rename(source,dest))return fail("解压失败或同名目录已存在");
+                chooser->setEditText(dest+binary);progress->hide();use->setEnabled(true);status->setText(providers->currentText());
             });
-            extract->start("tar.exe",{"-xf",zip,"-C",path});
+            extract->start(qEnvironmentVariable("SystemRoot")+"/System32/tar.exe",{"-xf",zip,"-C",path});
         });
     });
 #else
