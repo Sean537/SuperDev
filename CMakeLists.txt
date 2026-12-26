@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(SuperDev VERSION 0.2.0 LANGUAGES CXX)
+project(SuperDev VERSION 0.2.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets QuickWidgets Network PrintSupport)
 find_package(Qt6 QUIET COMPONENTS WebView)

@@ -6,8 +6,8 @@ $qt="$QtRoot\6.12.1\mingw_64"
 $env:Path="$QtRoot\Tools\CMake_64\bin;$QtRoot\Tools\Ninja;$compiler\bin;$qt\bin;$env:Path"
 function Assert-BuildStep { if($LASTEXITCODE -ne 0){ throw "Build failed: $LASTEXITCODE" } }
 function Copy-ReleaseTree($source,$target) {
-    robocopy $source $target /E /MT:8 /NP /NFL /NDL /NJH /NJS
-    if($LASTEXITCODE -ge 8){throw "Copy failed: $source"}
+    robocopy $source $target /E /MT:8 /R:1 /W:1 /NP /NFL /NDL /NJH /NJS
+    if($LASTEXITCODE -lt 0 -or $LASTEXITCODE -ge 8){throw "Copy failed: $source"}
 }
 New-Item -ItemType Directory -Path build-release/web -Force | Out-Null
 if(!(Test-Path build-release/webview.zip)){
@@ -27,11 +27,11 @@ cmake --install build-release --prefix "$stage/packages/ide/data"
 Assert-BuildStep
 windeployqt --release --no-translations --qmldir ui "$stage/packages/ide/data/SuperDev.exe"
 Assert-BuildStep
-Copy-ReleaseTree "$stage/packages/ide/data" dist/SuperDev-0.2
-tar.exe -a -cf dist/SuperDev-0.2-Portable.zip -C "$stage/packages/ide/data" .
+Copy-ReleaseTree "$stage/packages/ide/data" dist/SuperDev-0.2.1
+tar.exe -a -cf dist/SuperDev-0.2.1-Portable.zip -C "$stage/packages/ide/data" .
 Assert-BuildStep
 if(!$PortableOnly){
     Copy-ReleaseTree installer/packages/ide/meta "$stage/packages/ide/meta"
-    & "$QtRoot\Tools\QtInstallerFramework\4.11\bin\binarycreator.exe" --offline-only --compression 1 -c installer/config.xml -p "$stage/packages" dist/SuperDev-0.2-Setup.exe
+    & "$QtRoot\Tools\QtInstallerFramework\4.11\bin\binarycreator.exe" --offline-only --compression 1 -c installer/config.xml -p "$stage/packages" dist/SuperDev-0.2.1-Setup.exe
     Assert-BuildStep
 }

@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $testRoot="build-release/verify-"+[guid]::NewGuid()
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
-tar.exe -xf dist/SuperDev-0.2-Portable.zip -C $testRoot
+tar.exe -xf dist/SuperDev-0.2.1-Portable.zip -C $testRoot
 if($LASTEXITCODE -ne 0 -or (Test-Path "$testRoot/compilers")){throw "Invalid release"}
 Copy-Item examples/sum.cpp "$testRoot/sum.cpp"
 Copy-Item examples/sum.cpp "$testRoot/main.cpp"

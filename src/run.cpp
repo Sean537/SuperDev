@@ -147,13 +147,14 @@ void Window::smoke(){
         QTimer::singleShot(35000,this,[]{qApp->exit(9);});
         if(test=="shell"){
             shell();
-            connect(&shellProcess,&QProcess::started,this,[this]{
+            QTimer::singleShot(400,this,[this]{
                 for(auto ch:QString("echo SuperDevShell\nexit\n")){
                     QKeyEvent ev(QEvent::KeyPress,ch=='\n'?Qt::Key_Return:ch.unicode(),Qt::NoModifier,QString(ch));
                     QApplication::sendEvent(shellView,&ev);
                 }
             });
             connect(&shellProcess,&QProcess::finished,this,[this](int code){
+                QFile f(home+"/shell.log");if(f.open(QFile::WriteOnly))f.write(shellView->toPlainText().toUtf8());
                 qApp->exit(!code&&shellView->toPlainText().count("SuperDevShell")>=2?0:3);
             });
             return;
