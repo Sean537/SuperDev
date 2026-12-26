@@ -11,7 +11,7 @@ int main(int argc,char** argv){
     if(error.isEmpty()&&op=="open"&&args.value(3)=="migrate")
         reply["skipped"]=p.migrate(args.value(6,"GB18030"));
     if(error.isEmpty()&&op=="update"){
-        QFile in;in.open(stdin,QIODevice::ReadOnly);
+        QFile in;if(!in.open(stdin,QIODevice::ReadOnly))return 3;
         auto edits=QJsonDocument::fromJson(in.readAll()).object();
         for(auto key:edits.keys()){
             auto value=edits[key].toString();

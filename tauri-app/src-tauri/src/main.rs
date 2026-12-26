@@ -21,7 +21,7 @@ fn program(tool:&str)->Command{
 }
 fn with_bin(dir:&str)->String{
     let mut list=vec![];
-    if(!dir.is_empty()){list.push(PathBuf::from(dir));}
+    if !dir.is_empty() {list.push(PathBuf::from(dir));}
     list.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
     std::env::join_paths(list).unwrap_or_default().to_string_lossy().into()
 }
