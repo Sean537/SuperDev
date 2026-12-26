@@ -1,4 +1,4 @@
-# Super Dev v1.0.0
+# Super Dev
 
 **创意无限 · Creative Infinite.**
 
