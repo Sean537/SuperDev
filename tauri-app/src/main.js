@@ -358,3 +358,151 @@ async function settings(page='look',lang=p.defaultLang){
  }
 }
 
+
+function clickableFiles(node){
+ $$('[data-file]',node).forEach(b=>{
+  const path=b.dataset.file
+  b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('app/file',path)
+  b.onclick=async()=>{await open(path);if(b.dataset.line)view()?.go(+b.dataset.line)}
+  b.oncontextmenu=e=>{e.preventDefault();popup(['open','move','rename','copyPath','reveal',...(proj?.units.includes(path)?['remove']:[])],e.clientX,e.clientY,{path})}
+ })
+}
+const fileRow=(path,level=0,name=base(path))=>`<button data-file="${esc(path)}" class="treeRow ${active()?.path===path?'current':''}" style="padding-left:${8+level*14}px" title="${esc(path)}">${fileIcon(path)}<span>${esc(name)}</span></button>`
+async function listFolder(parent,path,level=0){
+ let items=await api('list',{path})
+ items.sort((a,b)=>Number(b.dir)-Number(a.dir)||a.name.localeCompare(b.name))
+ parent.innerHTML=items.map(f=>f.dir?`<div><button class="treeRow" style="padding-left:${6+level*14}px" data-dir="${esc(f.path)}">${ic('ChevronRight',13)}${ic('Folder',16,'folder')}<span>${esc(f.name)}</span></button><div></div></div>`:fileRow(f.path,level)).join('')
+ clickableFiles(parent)
+ $$('[data-dir]',parent).forEach(b=>{
+  const path=b.dataset.dir
+  function expand(){b.classList.add('expanded');listFolder(b.nextElementSibling,path,level+1)}
+  if(opened.has(path))expand()
+  b.onclick=()=>{if(opened.delete(path)){b.classList.remove('expanded');b.nextElementSibling.replaceChildren()}else{opened.add(path);expand()}}
+  b.oncontextmenu=e=>{e.preventDefault();popup(['new','copyPath','reveal'],e.clientX,e.clientY,{folder:path,path})}
+ })
+}
+async function renderSide(which=side){
+ side=which
+ $$('.nav').forEach(b=>b.classList.toggle('active',b.dataset.act===side))
+ const explorer=side==='explorer'
+ $('#side').innerHTML=`<div class="sideHead">${actions[side][1]}<div class="grow"></div>${explorer?btn('new')+btn('folder')+(proj?btn('props'):''):''}${btn('refresh')}</div><div class="sideBody scroller"></div>`
+ const body=$('.sideBody')
+ if(explorer){
+  body.innerHTML=`${all().length?`<details open><summary>已打开  ·  ${all().length}</summary>${all().map(d=>`<button class="treeRow ${active()===d?'current':''}" data-doc="${d.id}">${d.special?ic(d.icon):fileIcon(d.name)}<span>${esc(d.name)}</span>${d.dirty?ic('Circle',9,'dirty'):''}</button>`).join('')}</details>`:''}
+  ${proj?`<details open><summary>${esc(proj.name)}  ·  DEV</summary>${proj.units.map((f,i)=>fileRow(f,0,[proj.fields['unit'+(i+1)+'/folder'],base(f)].filter(Boolean).join(' / '))).join('')}<button data-act="add" class="treeRow">${ic('Plus')}添加项目文件</button></details>`:''}
+  ${root?`<details ${proj?'':'open'}><summary>${esc(base(root))}</summary><div id="folderTree"></div></details>`:`<div class="emptySide">${ic('FolderTree',34)}<b>还没有打开文件夹</b><p>打开目录或 .dev 项目，在此浏览文件和项目结构。</p>${btn('folder',true,'primary')}${btn('open',true,'soft')}</div>`}`
+  $$('[data-doc]',body).forEach(b=>b.onclick=()=>{let d=all().find(x=>x.id===+b.dataset.doc);if(d)display(sets.findIndex(g=>g.docs.includes(d)),d)})
+  clickableFiles(body)
+  if(root)await listFolder($('#folderTree',body),root)
+ }else if(side==='git')await gitPanel(body)
+ else if(side==='outline'||side==='search'){
+  body.innerHTML=`<input id="query" placeholder="${side==='outline'?'筛选符号':'输入关键词，回车搜索'}"><div id="hits"></div>`
+  const hits=$('#hits',body),q=$('#query',body)
+  const query=async()=>{
+   hits.replaceChildren()
+   const files=await sources(side==='search')
+   let n=0
+   for(const file of files){
+    const rows=file.text.split('\n')
+    for(let i=0;i<rows.length;i++){
+     const row=rows[i].trim()
+     if(!row.toLowerCase().includes(q.value.toLowerCase())||side==='outline'&&!/^(class |struct |(?:async )?def |function |(?:[\w:<>]+\s+)+\w+\s*\()/.test(row))continue
+     const b=document.createElement('button');b.className='treeRow';b.title=file.name+':'+(i+1)+' '+row
+     b.innerHTML=ic('Braces',15)+`<span>${esc(row)}</span><small>${i+1}</small>`
+     b.onclick=async()=>{await focusSource(file);view()?.go(i+1)}
+     hits.append(b);if(++n>=500)return
+    }
+   }
+   if(!n)hits.innerHTML='<div class="emptySide">没有匹配项</div>'
+  }
+  q.onkeydown=e=>{if(e.key==='Enter'&&q.value)query()}
+  if(side==='outline'){q.oninput=query;query()}else q.focus()
+ }else if(side==='debug'){
+  body.innerHTML=`<div class="row">${['debug','continue','step','into','out','stop'].map(k=>btn(k)).join('')}</div><h4>断点</h4><div class="breaklist"></div><h4>局部变量</h4><div id="locals"></div><h4>监视表达式</h4><input id="watch" placeholder="输入表达式后回车"><div id="values"></div>`
+  for(let d of all())for(let n of d.points){
+   const b=document.createElement('button');b.className='treeRow';b.innerHTML=ic('Circle',12,'red')+esc(d.name)+':'+n
+   b.onclick=async()=>{await focusSource(d);view().go(n)}
+   $('.breaklist',body).append(b)
+  }
+  $('#watch',body).onkeydown=e=>{if(e.key==='Enter'){sendTerm('run','display '+e.target.value+'\r');e.target.value=''}}
+ }else if(side==='extensions'){
+  body.innerHTML=`<button class="primary" id="vsix">${ic('PackageOpen')}导入 VSIX</button><p>支持 VS Code 扩展中的配色和代码片段。不会执行扩展脚本。</p><input hidden type="file" accept=".vsix,.zip" id="localVsix"><h4>已安装</h4>${p.extensions.map((x,i)=>`<div class="extCard">${ic('Blocks')}<b>${esc(x.name)}</b><button data-del="${i}">${ic('Trash2',15)}</button><small>${x.snippets.length} 个片段 · ${x.themes.length} 个主题</small></div>`).join('')}`
+  $('#vsix').onclick=()=>$('#localVsix').click()
+  $('#localVsix').onchange=async e=>{let x=await (await import('./extensions')).load(e.target.files[0]);p.extensions=p.extensions.filter(y=>y.name!==x.name);p.extensions.push(x);persist();renderSide();toast('已导入 '+x.name)}
+  $$('[data-del]',body).forEach(b=>b.onclick=()=>{p.extensions.splice(+b.dataset.del,1);persist();theme();renderSide()})
+ }
+}
+async function sources(scan=false){
+ const docs=all().filter(d=>!d.special)
+ const paths=new Set(proj?.units||[])
+ if(scan&&root&&!proj){
+  const dirs=[root];let count=0
+  while(dirs.length&&count++<80&&paths.size<400){
+   for(let e of await api('list',{path:dirs.shift()})){
+    if(e.dir&&!/^(\.|node_modules|target|build|dist)/.test(e.name))dirs.push(e.path)
+    else if(!e.dir&&/\.(c|h|cpp|py|ts|js|hpp|cxx|html|css|json|rc|md)$/i.test(e.name))paths.add(e.path)
+   }
+  }
+ }
+ for(let path of paths)if(!docs.some(d=>d.path===path)){
+   try{docs.push({path,name:base(path),text:(await read(path)).text})}catch{}
+ }
+ return docs
+}
+async function focusSource(d){if(d.id)await display(sets.findIndex(g=>g.docs.includes(d)),d);else await open(d.path)}
+async function navigate(impl){
+ let v=view();if(!v)return
+ let pos=v.state.selection.main.head,w=v.state.wordAt(pos);if(!w)return
+ let name=v.state.sliceDoc(w.from,w.to).replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')
+ let found=[]
+ for(let d of await sources())d.text.split('\n').forEach((line,i)=>{
+  if(new RegExp('^\\s*(?!return\\b)(?:[\\w:<>,*&]+\\s+)+(?:\\w+::)*'+name+'\\b').test(line))found.push({d,i,body:!line.trim().endsWith(';')})
+ })
+ let hit=found.find(x=>x.body===impl)||found[0]
+ if(!hit)return toast('没有找到定义')
+ await focusSource(hit.d);view()?.go(hit.i+1)
+}
+async function hint(){
+ $('#hint')?.remove()
+ let v=view();if(!v)return
+ const n=v.state.selection.main.head,word=v.state.sliceDoc(Math.max(0,n-100),n).match(/(\w+)\s*\($/)?.[1]
+ if(!word)return
+ let pos=v.coordsAtPos(n);if(!pos)return
+ let rows=(await sources()).flatMap(d=>d.text.split('\n')).filter(l=>new RegExp('^\\s*(?:[\\w:<>,*&]+\\s+)+'+word+'\\s*\\(').test(l)).map(x=>x.split('{')[0])
+ let builtin={sort:'std::sort(RandomIt first, RandomIt last, Compare comp = {})',printf:'int printf(const char *format, ...)',print:'print(*objects, sep=" ", end="\\n")',max:'const T& max(const T& a, const T& b)',push_back:'void push_back(const T& value)'}
+ let text=rows[0]||builtin[word];if(!text||view()!==v)return
+ let el=document.createElement('div');el.id='hint';el.textContent=text;el.style.left=Math.min(pos.left,innerWidth-540)+'px';el.style.top=(pos.top-48)+'px';document.body.append(el);setTimeout(()=>el.remove(),5500)
+}
+async function git(...args){
+ let r=await exec(p.git,['-c','core.quotepath=false','--no-pager',...args])
+ if(r.code)throw Error(r.error||r.out)
+ return r.out
+}
+async function gitPanel(body){
+ if(!root){body.innerHTML=`<div class="emptySide">${ic('FolderGit2',36)}请先打开工作目录${btn('folder',true,'primary')}</div>`;return}
+ let status
+ try{status=await git('status','-sb','--untracked-files=normal')}catch(e){body.innerHTML=`<p>${esc(e.message)}</p>${btn('init',true,'soft')}`;return}
+ let [head,...rows]=status.trimEnd().split(/\r?\n/)
+ if(!body.isConnected)return
+ $('#branch').textContent=head.slice(3).split('...')[0]
+ body.innerHTML=`<div class="gitBranch">${ic('GitBranch',18)}${esc($('#branch').textContent)}</div><input id="message" placeholder="提交说明"><button class="primary" data-act="commit">${ic('Check')}提交已暂存更改</button>
+ <details open><summary>文件变更 · ${rows.length}</summary><div id="status"></div></details><details open><summary>提交历史</summary><div id="history"></div></details>`
+ for(let row of rows){
+   let file=row.slice(3).split(' -> ').pop().replace(/^"|"$/g,''),staged=![' ','?'].includes(row[0])
+   let b=document.createElement('button');b.className='treeRow';b.innerHTML=fileIcon(file)+`<span>${esc(base(file))}</span><small class="status${esc(row.trim()[0])}">${esc(row.slice(0,2))}</small>`;b.title=file
+   b.onclick=()=>open(root+'/'+file)
+   b.oncontextmenu=e=>{e.preventDefault();popup(['changes',...(staged?['unstage']:[]),...(row[1]!==' '?['stage']:[])],e.clientX,e.clientY,{file,staged})}
+   $('#status',body).append(b)
+ }
+ let text=await git('log','--all','--topo-order','-100','--date=short','--format=%H%x09%P%x09%s%x09%an%x09%ad')
+ const data=graph(text.trim().split(/\r?\n/).filter(Boolean).map(x=>x.split('\t')))
+ const width=16+Math.max(1,...data.map(v=>v.before.length))*12,x=i=>10+i*12
+ for(let [i,{lane,before,edges,hash,data:[msg,name,date]}] of data.entries()){
+   let b=document.createElement('button');b.className='commit'
+   const lines=edges.map(([a,j])=>`<path d="M${x(a)} 25 C${x(a)} 43 ${x(j)} 37 ${x(j)} 52" stroke="${colors[(a===lane?j:a)%6]}" />`).join('')
+   b.innerHTML=`<svg width="${width}" height="52" fill="none" stroke-width="2">${before.map((v,j)=>`<path d="M${x(j)} 0 V25" stroke="${colors[j%6]}"/>`).join('')}${lines}<circle cx="${x(lane)}" cy="25" r="4.5" stroke="${colors[lane%6]}" fill="${i?'var(--panel)':colors[lane%6]}"/></svg><div><b>${esc(msg)}</b><small>${esc(hash.slice(0,7)+' · '+name+' · '+date)}</small></div>`
+   b.title=msg;b.onclick=async()=>log(await git('show','--stat','--patch',hash))
+   $('#history',body)?.append(b)
+ }
+}
+
