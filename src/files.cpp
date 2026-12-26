@@ -1,6 +1,7 @@
 #include "window.h"
 void Window::refresh(){
     if(!editor())return;
+    updateMirror();parseTimer.start(100);
     setWindowTitle((project.file.isEmpty()?tabs->tabText(tabs->currentIndex()):project.name)+" — Super Dev");
     tree->clear();
     auto group=new QTreeWidgetItem(tree,QStringList{project.file.isEmpty()?"打开的文件":project.name+"   ·   DEV"});
@@ -28,6 +29,7 @@ void Window::add(QString path,QString text){
     e->file=path;
     e->crlf=text.contains("\r\n");
     e->setPlainText(text);
+    configureEditor(e);
     auto title=path.isEmpty()?QString("未命名%1.cpp").arg(++serial):QFileInfo(path).fileName();
     int idx=tabs->addTab(e,title);tabs->setTabToolTip(idx,path);tabs->setCurrentIndex(idx);
     connect(e->document(),&QTextDocument::modificationChanged,this,[this,e,title](bool changed){
@@ -38,13 +40,18 @@ void Window::add(QString path,QString text){
         auto c=e->textCursor();
         position->setText(QString("行 %1    列 %2      UTF-8    %3").arg(c.blockNumber()+1).arg(c.positionInBlock()+1).arg(e->crlf?"CRLF":"LF"));
     });
-    if(path.isEmpty()) e->jump(5,5);
+    if(path.isEmpty())e->jump(5,5);
+    tabs->setTabIcon(idx,glyph("code","#508ff4"));
     e->setFocus();
 }
 void Window::open(QString path){
     QFileInfo info(path);path=info.absoluteFilePath();
     if(info.suffix().toLower()=="dev"){
-        Project p;auto err=p.parse(path);if(!err.isEmpty())return warn(err);
+        Project p;auto codec=settings.value("codec","GB18030").toString();auto err=p.parse(path,codec);if(!err.isEmpty())return warn(err);
+        if(settings.value("migrate",true).toBool()){
+            auto failed=p.migrate(codec);if(!failed.isEmpty())warn("以下文件未能转码，已保留原件\n"+failed);
+        }
+        workspace.clear();
         project=p;refresh();
         for(auto src:p.units)if(QFile::exists(src)&&QStringList{"c","cpp","cc","cxx"}.contains(QFileInfo(src).suffix().toLower())){open(src);break;}
         return;
@@ -55,7 +62,9 @@ void Window::open(QString path){
     if(bytes.contains('\0'))return warn("无法以文本打开二进制或 UTF-16 文件");
     if(!bytes.isValidUtf8()&&QMessageBox::question(this,"编码转换","按系统编码读取，保存时转为 UTF-8？")!=QMessageBox::Yes)return;
     bool initial=tabs->count()==1&&editor()->file.isEmpty()&&!editor()->document()->isModified();
-    add(path,bytes.isValidUtf8()?QString::fromUtf8(bytes):QString::fromLocal8Bit(bytes));
+    auto value=Project::decode(bytes,settings.value("codec","GB18030").toString());
+    if(value.isNull()&&!bytes.isEmpty())return warn("无法解码，请先更改源编码");
+    add(path,value);
     editor()->bom=bytes.startsWith("\xef\xbb\xbf");
     if(initial)closeTab(0);
 }
@@ -65,11 +74,20 @@ bool Window::save(Editor *e,bool as){
         path=QFileDialog::getSaveFileName(this,"保存",path.isEmpty()?folder()+"/main.cpp":path,"C++ (*.cpp);;所有文件 (*)");
         if(path.isEmpty())return false;
     }
+    if(settings.value("trim").toBool()){
+        auto c=e->textCursor();c.beginEditBlock();
+        for(auto b=e->document()->begin();b.isValid();b=b.next()){
+            auto t=b.text();auto n=t.size();while(n&&t[n-1].isSpace())--n;
+            if(n<t.size()){c.setPosition(b.position()+n);c.movePosition(QTextCursor::EndOfBlock,QTextCursor::KeepAnchor);c.removeSelectedText();}
+        }
+        c.endEditBlock();
+    }
     QSaveFile f(path);
     auto text=e->toPlainText();
     if(e->crlf)text.replace("\n","\r\n");
     auto bytes=text.toUtf8();if(e->bom)bytes.prepend("\xef\xbb\xbf");
     if(!f.open(QFile::WriteOnly)||f.write(bytes)!=bytes.size()||!f.commit()){warn(f.errorString());return false;}
+    if(e->file!=path){breakpoints[path]=e->points;}
     e->file=path;e->document()->setModified(false);
     int i=tabs->indexOf(e);tabs->setTabText(i,QFileInfo(path).fileName());tabs->setTabToolTip(i,path);
     refresh();return true;
@@ -91,30 +109,6 @@ void Window::closeTab(int i){
 }
 void Window::closeEvent(QCloseEvent *e){
     for(int i=0;i<tabs->count();i++)if(!discard(editor(i)))return e->ignore();
+    if(job.state()!=QProcess::NotRunning&&QMessageBox::question(this,"Super Dev","关闭窗口并结束当前任务？")!=QMessageBox::Yes)return e->ignore();
     job.disconnect(this);job.kill();settings.sync();e->accept();
-}
-void Window::newProject(){
-    auto path=QFileDialog::getSaveFileName(this,"新建控制台项目",folder()+"/Contest.dev","Dev-C++ (*.dev)");
-    if(path.isEmpty())return;
-    if(!path.endsWith(".dev",Qt::CaseInsensitive))path+=".dev";
-    auto dir=QFileInfo(path).absolutePath();
-    auto files=QFileDialog::getOpenFileNames(this,"选择项目文件，取消则创建 main.cpp",dir,"源码 (*.cpp *.c *.h *.hpp *.rc *.cc *.cxx)");
-    if(files.isEmpty()){
-        QFile main(dir+"/main.cpp");
-        if(!main.open(QFile::WriteOnly|QFile::NewOnly))return warn("无法创建 main.cpp，请选择已有文件或空目录");
-        if(main.write(sourceTemplate.toUtf8())<0)return warn(main.errorString());
-        files<<main.fileName();
-    }
-    QSaveFile f(path);
-    if(!f.open(QFile::WriteOnly))return warn(f.errorString());
-    QString s="[Project]\nName="+QFileInfo(path).completeBaseName()+"\nVer=2\nType=1\nIsCpp=1\nUnitCount="+QString::number(files.size())+"\n";
-    int i=0;
-    for(auto src:files){
-        auto ext=QFileInfo(src).suffix().toLower();
-        QString enabled=ext.startsWith('h')?"0":"1";
-        s+=QString("\n[Unit%1]\nFileName=%2\nCompileCpp=%3\nCompile=%4\nLink=%4\nPriority=1000\n").arg(++i).arg(QDir::toNativeSeparators(QDir(dir).relativeFilePath(src))).arg(ext=="c"?0:1).arg(enabled);
-    }
-    f.write(s.replace("\n","\r\n").toUtf8());
-    if(!f.commit())return warn(f.errorString());
-    open(path);
 }
