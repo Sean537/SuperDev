@@ -31,7 +31,7 @@ Copy-ReleaseTree "$stage/packages/ide/data" dist/SuperDev-0.2
 tar.exe -a -cf dist/SuperDev-0.2-Portable.zip -C "$stage/packages/ide/data" .
 Assert-BuildStep
 if(!$PortableOnly){
-    Copy-ReleaseTree installer/packages "$stage/packages"
+    Copy-ReleaseTree installer/packages/ide/meta "$stage/packages/ide/meta"
     & "$QtRoot\Tools\QtInstallerFramework\4.11\bin\binarycreator.exe" --offline-only --compression 1 -c installer/config.xml -p "$stage/packages" dist/SuperDev-0.2-Setup.exe
     Assert-BuildStep
 }

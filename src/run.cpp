@@ -95,11 +95,62 @@ void Window::shell(){
 }
 void Window::smoke(){
     external->setChecked(false);
+    auto test=qEnvironmentVariable("SUPERDEV_VERIFY");
+    if(!test.isEmpty()){
+        QTimer::singleShot(35000,this,[]{qApp->exit(9);});
+        if(test=="gui"){
+            auto capture=[&](QString name){
+                QTimer::singleShot(350,this,[=]{
+                    auto d=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+                    if(d){d->grab().save(home+"/"+name+".png");d->reject();}
+                });
+            };
+            capture("welcome");showFirstRun();
+            capture("preferences");settingsPage();
+            capture("catalog");newProject();
+            if(!project.file.isEmpty()){capture("options");projectOptions();}
+            symbols();splitEditor();
+            side->setCurrentWidget(outline);grab().save(home+"/split.png");
+            qApp->exit(mirror->document()==editor()->document()&&!symbolIndex.isEmpty()?0:4);return;
+        }
+        if(test=="debug"){
+            toggleBreakpoint(editor(),6);
+            auto poll=new QTimer(this);poll->start(350);
+            connect(poll,&QTimer::timeout,this,[this,poll]{
+                QFile f(home+"/debug.log");if(f.open(QFile::WriteOnly))f.write(log->toPlainText().toUtf8());
+                if(editor()->stopped==6){
+                    poll->stop();grab().save(home+"/debug.png");job.write("quit\n");
+                    QTimer::singleShot(500,this,[]{qApp->exit(0);});
+                }
+            });
+            build(3);return;
+        }
+        if(test=="luogu"){
+            problem();
+            auto click=[this](QString label){
+                for(auto b:browserPanel->findChildren<QPushButton*>())if(b->text()==label)b->click();
+            };
+            click("原题");
+            QTimer::singleShot(4000,this,[click]{click("获取题面");});
+            auto poll=new QTimer(this);poll->start(500);
+            connect(poll,&QTimer::timeout,this,[this]{
+                QFile f(home+"/problem.log");if(f.open(QFile::WriteOnly))f.write(browserPanel->findChild<QTextBrowser*>()->toPlainText().left(300).toUtf8());
+                if(expected->toPlainText().trimmed()=="50"){
+                    grab().save(home+"/luogu.png");qApp->exit(0);
+                }
+            });return;
+        }
+    }
     bool sample=qEnvironmentVariableIsSet("SUPERDEV_TEST_SAMPLE");
     if(sample){sampleInput->setPlainText("19 23\n");expected->setPlainText("sum=42");}
     QTimer::singleShot(30000,this,[]{qApp->exit(9);});
     connect(&job,&QProcess::started,this,[this,sample]{
-        if(!sample&&queue.isEmpty())job.write("19 23\n");
+        if(!sample&&queue.isEmpty()){
+            for(auto ch:QString("19 23\n")){
+                QKeyEvent ev(QEvent::KeyPress,ch=='\n'?Qt::Key_Return:ch.unicode(),Qt::NoModifier,QString(ch));
+                QApplication::sendEvent(log,&ev);
+            }
+        }
     });
     connect(&job,&QProcess::finished,this,[this,sample](int code){
         if(job.state()!=QProcess::NotRunning)return;
