@@ -8,6 +8,11 @@ export async function smoke({api,ctx,p,open,build,terms,sendTerm,renderSide,luog
  p.compiler='H:/Qt/Tools/mingw1510_64/bin/g++.exe'
  p.python='C:/Python314/python.exe'
  await run('project',async()=>{await open(home+'/sum.dev');return active().name})
+ await run('clangd',async()=>{
+   const text='int multiply(int a,int b){return a*b;}\nint main(){return multiply(2,3);}'
+   const options={tool:p.clangd,root:home,compiler:p.compiler,bin:p.compiler.slice(0,-8),flags:['-std=gnu++20']}
+   return api('semantic',{method:'definition',options,path:home+'/main.cpp',language:'cpp',text,position:{line:1,character:20}})
+ })
  await run('sample',async()=>{
    $('#stdin').value='19 23\n';$('#expected').value='sum=42';await build('sample')
    return $('#actual').textContent+' '+$('#log').textContent.slice(-200)

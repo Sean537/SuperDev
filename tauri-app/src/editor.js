@@ -33,6 +33,19 @@ function options(p){
 export function create(parent,doc,p,onChange=()=>{},action=()=>{}){
  let language=(languages[ext(doc.name)]||(()=>null))()
  let lang=ext(doc.name), guard=false
+ const clang=async ctx=>{
+  if(!p.semantic||!doc.path)return null
+  const match=ctx.matchBefore(/[A-Za-z_]\w*/)
+  if(!ctx.explicit&&!match&&!ctx.matchBefore(/(?:\.|::|->)/))return null
+  const result=await action('completion',ctx)
+  if(ctx.aborted||!result)return null
+  const items=result.items||result
+  return {from:match?.from??ctx.pos,options:items.map(item=>({
+    label:item.filterText||item.label.trim(),detail:item.detail||item.label,
+    type:({2:'method',3:'function',4:'constructor',5:'property',6:'variable',7:'class',14:'keyword'})[item.kind]||'text',
+    apply:item.textEdit?.newText||item.insertText||item.label.trim()
+  })),validFor:/^\w*$/}
+ }
  const source=ctx=>{
   const word=ctx.matchBefore(/[\w$]+/)
   if(!word&&!ctx.explicit||word&&word.text.length<2&&!ctx.explicit)return null
@@ -45,7 +58,7 @@ export function create(parent,doc,p,onChange=()=>{},action=()=>{}){
     lineMarkerChange:()=>true})
  const view=new EditorView({parent,state:doc.state||EditorState.create({doc:doc.text||'',extensions:[
     marks,basicSetup,syntaxHighlighting(highlight),settings.of(options(p)),
-    ...(language?[language,language.language.data.of({autocomplete:source})]:[]),
+    ...(language?[language,language.language.data.of({autocomplete:source}),language.language.data.of({autocomplete:clang})]:[]),
     keymap.of([indentWithTab]),EditorView.updateListener.of(u=>{
       if(u.docChanged&&!guard){doc.text=u.state.doc.toString();doc.dirty=true;onChange(doc)}
       if(u.selectionSet||u.docChanged){let pos=u.state.selection.main.head,l=u.state.doc.lineAt(pos);action('pos',[l.number,pos-l.from+1])}

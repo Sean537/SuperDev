@@ -26,6 +26,7 @@ function detect(){
  p.format ||=find(/^clang-format(\.exe)?$/i)||'clang-format'
  p.cmake ||=find(/^cmake(\.exe)?$/i)||'cmake'
  p.gdb ||=find(/^gdb(\.exe)?$/i)||'gdb'
+ p.clangd ||=find(/^clangd(\.exe)?$/i)||'clangd'
 }
 detect()
 let saving=Promise.resolve()
@@ -180,6 +181,7 @@ async function display(i=0,d=null,grab=true){
   if(kind==='pos'){[d.line,d.col]=data;footer()}
   if(kind==='context')popup(['definition','implementation','-','cut','copy','paste','comment','format','-','point','move'],data.clientX,data.clientY)
   if(kind==='definition')navigate(false)
+  if(kind==='completion')return semantic('completion',d,data.state,data.pos)
   if(kind==='hint')hint()
   if(kind==='unhint')$('#hint')?.remove()
   if(kind==='zoom'){p.size=Math.max(10,Math.min(36,p.size+data));theme();persist()}
@@ -334,6 +336,7 @@ async function settings(page='look',lang=p.defaultLang){
  if(page==='compiler')fields.innerHTML=field('compiler','C++ 编译器','选择 g++ 或 clang++。','path')+field('std','C++ 标准','GCC 和 Clang 的 -std 参数。','select',standards)+field('cstd','C 标准','独立于 C++ 的语言设置。','select',['gnu99','gnu11','gnu17','gnu23','c11','c17','c23'])+field('flags','C++ 编译参数','例如 -Wall -O2')+field('cflags','C 编译参数','附加到 C 编译命令末尾。')+field('link','链接参数','例如 -lws2_32')+field('gdb','调试器','GDB 可执行路径。','path')+field('format','格式化工具','使用 clang-format。','path')
  if(page==='runtime')fields.innerHTML=['python','node','git','cmake','shell'].map((k,i)=>field(k,['Python','Node.js','Git','CMake','Shell'][i],['运行 .py 文件的解释器。','执行 JavaScript 文件。','提供项目历史、差异和暂存。','CMake 工程配置和构建。','内置终端默认启动的程序。'][i],'path')).join('')+field('termSize','终端字号','设置字符大小。','number')
  if(page==='runtime')fields.innerHTML+=field('external','F11 使用独立终端','仅 Windows，程序结束时窗口自动关闭。关闭后使用内置终端。','check')
+ if(page==='compiler')fields.innerHTML+=field('semantic','clangd 语义分析','启用 C/C++ 补全、声明、定义与签名。额外占用内存，空闲 25 秒后自动退出。','check')+field('clangd','clangd 路径','可使用 LLVM 或 Qt Creator 随附的 clangd。','path')
  if(page==='keys'){
   fields.innerHTML=Object.entries(actions).filter(([,v])=>v[2]).map(([k,[icon,t]])=>`<label class="field"><b>${ic(icon)} ${t}</b><input readonly data-shortcut="${k}" value="${esc(shortcut(k))}"></label>`).join('')+'<button id="restore">恢复默认</button>'
   $$('[data-shortcut]').forEach(b=>b.onkeydown=e=>{e.preventDefault();if(['Shift','Control','Alt','Meta','Escape'].includes(e.key))return;const key=(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+(e.key.length===1?e.key.toUpperCase():e.key);if(Object.keys(actions).some(k=>shortcut(k)===key))return toast('快捷键已被使用',true);p.keys??={};p.keys[b.dataset.shortcut]=key;b.value=key;persist()})
@@ -453,9 +456,23 @@ async function sources(scan=false){
  return docs
 }
 async function focusSource(d){if(d.id)await display(sets.findIndex(g=>g.docs.includes(d)),d);else await open(d.path)}
+async function semantic(method,d,state,pos){
+ if(!p.semantic||!native||!d?.path||!/\.(h|c|cc|cpp|cxx|hpp)$/i.test(d.name))return
+ const line=state.doc.lineAt(pos),language=ext(d.name)==='c'?'c':'cpp'
+ const flags=['-std='+(language==='c'?p.cstd:p.std)]
+ if(proj)for(let path of (proj.fields['project/includes']||'').split(';').filter(Boolean))flags.push('-I'+path)
+ const options={tool:p.clangd,root:root||dir(d.path),compiler:p.compiler,bin:dir(p.compiler),flags}
+ try{return await api('semantic',{method,options,path:d.path,language,text:state.doc.toString(),position:{line:line.number-1,character:pos-line.from}})}
+ catch(e){if(['declaration','definition'].includes(method))toast('clangd · '+e,true)}
+}
 async function navigate(impl){
  let v=view();if(!v)return
  let pos=v.state.selection.main.head,w=v.state.wordAt(pos);if(!w)return
+ const state=v.state
+ const results=await semantic(impl?'definition':'declaration',active(),state,pos)
+ if(v!==view()||state!==v.state)return
+ const loc=results?.[0]
+ if(loc?.path){await open(loc.path);view()?.go(loc.range.start.line+1,loc.range.start.character+1);return}
  let name=v.state.sliceDoc(w.from,w.to).replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')
  let found=[]
  for(let d of await sources())d.text.split('\n').forEach((line,i)=>{
@@ -471,9 +488,10 @@ async function hint(){
  const n=v.state.selection.main.head,word=v.state.sliceDoc(Math.max(0,n-100),n).match(/(\w+)\s*\($/)?.[1]
  if(!word)return
  let pos=v.coordsAtPos(n);if(!pos)return
+ const signature=await semantic('signatureHelp',active(),v.state,n)
  let rows=(await sources()).flatMap(d=>d.text.split('\n')).filter(l=>new RegExp('^\\s*(?:[\\w:<>,*&]+\\s+)+'+word+'\\s*\\(').test(l)).map(x=>x.split('{')[0])
  let builtin={sort:'std::sort(RandomIt first, RandomIt last, Compare comp = {})',printf:'int printf(const char *format, ...)',print:'print(*objects, sep=" ", end="\\n")',max:'const T& max(const T& a, const T& b)',push_back:'void push_back(const T& value)'}
- let text=rows[0]||builtin[word];if(!text||view()!==v)return
+ let text=signature?.signatures?.[signature.activeSignature||0]?.label||rows[0]||builtin[word];if(!text||view()!==v||v.state.selection.main.head!==n)return
  let el=document.createElement('div');el.id='hint';el.textContent=text;el.style.left=Math.min(pos.left,innerWidth-540)+'px';el.style.top=(pos.top-48)+'px';document.body.append(el);setTimeout(()=>el.remove(),5500)
 }
 async function git(...args){

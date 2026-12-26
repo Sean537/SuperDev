@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod language;
 use std::{collections::HashMap, fs, io::{Read, Write}, path::{Path, PathBuf}, process::{Command, Stdio}, sync::{Arc,Mutex}};
 use portable_pty::{native_pty_system, CommandBuilder, PtySize, MasterPty, ChildKiller};
 use serde_json::{json,Value};
@@ -107,6 +108,7 @@ fn handle(app:tauri::AppHandle,op:String,a:Value)->Result<Value>{
             let prefs:Value=fs::read(config()).ok().and_then(|b|serde_json::from_slice(&b).ok()).unwrap_or(json!({}));
             Ok(json!({"home":path(&home()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).is_file()).collect::<Vec<_>>()}))
         },
+        "semantic"=>language::query(a.clone()),
         "scan"=>Ok(json!(scan())),
         #[cfg(windows)]
         "external"=>{
