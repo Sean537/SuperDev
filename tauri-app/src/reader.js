@@ -30,18 +30,25 @@ export function render(body, source, highlightFences) {
       'thead',
       'tbody',
       'th',
-      'h1','h2','h3','h4','h5','h6','hr','a',
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+      'h5',
+      'h6',
+      'hr',
+      'a',
       'sup',
       'sub',
       'del',
     ],
-    ALLOWED_ATTR: highlightFences?['class']:[],
+    ALLOWED_ATTR: highlightFences ? ['class'] : [],
   })
-  if(highlightFences){
-   for(const el of fragment.querySelectorAll('[class]')){
-    if(el.tagName!=='CODE'||!/^language-[a-z0-9+#-]+$/i.test(el.className))el.removeAttribute('class')
-   }
-   highlightFences(fragment)
+  if (highlightFences) {
+    for (const el of fragment.querySelectorAll('[class]')) {
+      if (el.tagName !== 'CODE' || !/^language-[a-z0-9+#-]+$/i.test(el.className)) el.removeAttribute('class')
+    }
+    highlightFences(fragment)
   }
   const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT)
   const nodes = []

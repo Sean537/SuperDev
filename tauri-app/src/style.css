@@ -1883,27 +1883,321 @@ iframe {
 .agent select {
   max-width: 68%;
 }
-.movingTab section.drop:after{background:transparent;border-width:1px}.movingTab .tab{transition:none}.movingTab .surface{pointer-events:none}.tab img,.tab svg,.tab span{pointer-events:none}.tab button svg{pointer-events:none}#aiStatus{color:var(--accent);font-weight:600}
+.movingTab section.drop:after {
+  background: transparent;
+  border-width: 1px;
+}
+.movingTab .tab {
+  transition: none;
+}
+.movingTab .surface {
+  pointer-events: none;
+}
+.tab img,
+.tab svg,
+.tab span {
+  pointer-events: none;
+}
+.tab button svg {
+  pointer-events: none;
+}
+#aiStatus {
+  color: var(--accent);
+  font-weight: 600;
+}
 
-.cm-editor .findbar{padding:9px 12px;border:0;border-bottom:1px solid var(--border);font:13px/1.45 system-ui}
-.findRow,.findInput{display:flex;gap:5px;align-items:center}.findRow{flex-wrap:wrap}.findRow button{font-size:13px;padding:5px 7px;color:var(--muted)}
-.findInput{background:var(--bg);border:1px solid var(--border);border-radius:7px;flex:1;min-width:160px;padding:0 6px;gap:2px;color:var(--muted)}
-.findInput:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--wash)}.findInput input{min-width:35px;flex:1;height:32px;border:none;background:none;outline:0!important;font-size:14px;color:var(--text)}
-.findInput button{font:600 13px var(--font);padding:4px 6px}.findInput button.active{color:var(--accent)}.findInput [data-fn=wholeWord]{text-decoration:underline}.findRow .matches{font-size:12px;color:var(--muted)}.replaceRow{margin:7px 0 0 35px}.findRow [data-toggle].active svg{transform:rotate(90deg)}
-.scopeHeader{position:absolute;right:0;z-index:4;background:var(--bg);box-shadow:0 4px 8px #0002;overflow:hidden}.scopeHeader:empty{display:none}.scopeHeader button{display:block;font:var(--size)/var(--line) var(--font);text-align:left;white-space:pre;overflow:hidden;text-overflow:ellipsis;width:100%;padding:0 12px;border-radius:0;border-bottom:1px solid var(--divider)}
-.markdown.paper{flex:1;margin:0 auto;padding:24px 0;user-select:text}.markdown a{color:var(--accent)}.markdown.paper h1{font-size:1.8em}.cm-editor .cm-foldGutter{cursor:pointer;color:var(--accent)}
+.cm-editor .findbar {
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  font: 13px/1.45 system-ui;
+}
+.findRow,
+.findInput {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.findRow {
+  flex-wrap: wrap;
+}
+.findRow button {
+  font-size: 13px;
+  padding: 5px 7px;
+  color: var(--muted);
+}
+.findInput {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  flex: 1;
+  min-width: 160px;
+  padding: 0 6px;
+  gap: 2px;
+  color: var(--muted);
+}
+.findInput:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--wash);
+}
+.findInput input {
+  min-width: 35px;
+  flex: 1;
+  height: 32px;
+  border: none;
+  background: none;
+  outline: 0 !important;
+  font-size: 14px;
+  color: var(--text);
+}
+.findInput button {
+  font: 600 13px var(--font);
+  padding: 4px 6px;
+}
+.findInput button.active {
+  color: var(--accent);
+}
+.findInput [data-fn='wholeWord'] {
+  text-decoration: underline;
+}
+.findRow .matches {
+  font-size: 12px;
+  color: var(--muted);
+}
+.replaceRow {
+  margin: 7px 0 0 35px;
+}
+.findRow [data-toggle].active svg {
+  transform: rotate(90deg);
+}
+.scopeHeader {
+  position: absolute;
+  right: 0;
+  z-index: 4;
+  background: var(--bg);
+  box-shadow: 0 4px 8px #0002;
+  overflow: hidden;
+}
+.scopeHeader:empty {
+  display: none;
+}
+.scopeHeader button {
+  display: block;
+  font: var(--size)/var(--line) var(--font);
+  text-align: left;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--divider);
+}
+.markdown.paper {
+  flex: 1;
+  margin: 0 auto;
+  padding: 24px 0;
+  user-select: text;
+}
+.markdown a {
+  color: var(--accent);
+}
+.markdown.paper h1 {
+  font-size: 1.8em;
+}
+.cm-editor .cm-foldGutter {
+  cursor: pointer;
+  color: var(--accent);
+}
 
-#terminalTabs,.shellTab{display:flex;align-items:center;gap:4px}#terminalTabs{overflow-x:auto;padding:3px 12px;min-height:34px;flex:none;border-bottom:1px solid var(--divider)}.shellTab{border-radius:6px;color:var(--muted);flex:none}.shellTab.active{color:var(--accent);background:var(--wash)}.shellTab button{font-size:12px;padding:5px 7px}.console.panel{overflow:hidden}
-.fontPicker{position:fixed;z-index:180;box-shadow:var(--shadow);border-radius:12px;padding:8px;border:1px solid var(--border);background:var(--panel)}.fontPicker input,.fontPicker button{width:100%}.fontPicker .scroller{height:246px;margin-top:6px}.fontPicker button{font-size:16px;justify-content:flex-start}.configBtns{margin-top:18px;gap:12px}
-.workspaceInfo{padding:5px;display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}.workspaceInfo select{width:100%;font-size:13px}.mainRun{flex:none}#serverLink{color:var(--accent)}@media(max-width:1270px){.toolgroup:nth-child(2) button:nth-child(n+3){display:none}}
-.catalogHead{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--muted);margin-bottom:22px}
-.catalogHead h1{color:var(--text);margin:0}
-.problemItem{display:grid;grid-template-columns:82px minmax(0,1fr) minmax(108px,20%) 62px;gap:10px;border-bottom:1px solid var(--divider);width:100%;height:auto;padding:12px 8px;text-align:left;font-size:14px;white-space:normal}
-.problemItem b{color:var(--accent)}
-.problemItem span:last-child{text-align:right}
-.problemItem span:nth-child(3),div.problemItem{font-size:13px;color:var(--muted)}
-.problembar #pid{width:160px}
-@media(max-width:900px){.problemItem{grid-template-columns:64px 1fr 55px}.problemItem span:nth-child(3){display:none}}
-.gitTools{display:grid;grid-template-columns:repeat(auto-fit,minmax(103px,1fr));gap:3px;margin:4px 0 10px}.gitTools button{justify-content:flex-start;font-size:12px;background:var(--sub);padding:6px 4px;gap:4px}.gitTools button:hover{background:var(--wash)}.gitTools svg{color:var(--accent);width:15px}.branches{max-height:45vh;margin-top:10px}.branches small{margin-left:auto;color:var(--muted)}
-.onlineTools{display:flex;width:100%;gap:12px;margin:15px 0 4px;padding:12px;color:var(--accent);background:var(--wash)}.onlineTools small{color:var(--muted);margin-right:auto}
-.helpContent{overflow-y:auto;min-height:0}.helpContent .product{padding-bottom:0}.helpContent h3{font-size:14px;margin:16px 8px 6px}.helpContent p{margin:8px 0;color:var(--muted)}.helpContent .urlRow{padding:10px 8px}
+#terminalTabs,
+.shellTab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#terminalTabs {
+  overflow-x: auto;
+  padding: 3px 12px;
+  min-height: 34px;
+  flex: none;
+  border-bottom: 1px solid var(--divider);
+}
+.shellTab {
+  border-radius: 6px;
+  color: var(--muted);
+  flex: none;
+}
+.shellTab.active {
+  color: var(--accent);
+  background: var(--wash);
+}
+.shellTab button {
+  font-size: 12px;
+  padding: 5px 7px;
+}
+.console.panel {
+  overflow: hidden;
+}
+.fontPicker {
+  position: fixed;
+  z-index: 180;
+  box-shadow: var(--shadow);
+  border-radius: 12px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+.fontPicker input,
+.fontPicker button {
+  width: 100%;
+}
+.fontPicker .scroller {
+  height: 246px;
+  margin-top: 6px;
+}
+.fontPicker button {
+  font-size: 16px;
+  justify-content: flex-start;
+}
+.configBtns {
+  margin-top: 18px;
+  gap: 12px;
+}
+.workspaceInfo {
+  padding: 5px;
+  display: grid;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspaceInfo select {
+  width: 100%;
+  font-size: 13px;
+}
+.mainRun {
+  flex: none;
+}
+#serverLink {
+  color: var(--accent);
+}
+@media (max-width: 1270px) {
+  .toolgroup:nth-child(2) button:nth-child(n + 3) {
+    display: none;
+  }
+}
+.catalogHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 22px;
+}
+.catalogHead h1 {
+  color: var(--text);
+  margin: 0;
+}
+.problemItem {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) minmax(108px, 20%) 62px;
+  gap: 10px;
+  border-bottom: 1px solid var(--divider);
+  width: 100%;
+  height: auto;
+  padding: 12px 8px;
+  text-align: left;
+  font-size: 14px;
+  white-space: normal;
+}
+.problemItem b {
+  color: var(--accent);
+}
+.problemItem span:last-child {
+  text-align: right;
+}
+.problemItem span:nth-child(3),
+div.problemItem {
+  font-size: 13px;
+  color: var(--muted);
+}
+.problembar #pid {
+  width: 160px;
+}
+@media (max-width: 900px) {
+  .problemItem {
+    grid-template-columns: 64px 1fr 55px;
+  }
+  .problemItem span:nth-child(3) {
+    display: none;
+  }
+}
+.gitTools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(103px, 1fr));
+  gap: 3px;
+  margin: 4px 0 10px;
+}
+.gitTools button {
+  justify-content: flex-start;
+  font-size: 12px;
+  background: var(--sub);
+  padding: 6px 4px;
+  gap: 4px;
+}
+.gitTools button:hover {
+  background: var(--wash);
+}
+.gitTools svg {
+  color: var(--accent);
+  width: 15px;
+}
+.branches {
+  max-height: 45vh;
+  margin-top: 10px;
+}
+.branches small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.onlineTools {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  margin: 15px 0 4px;
+  padding: 12px;
+  color: var(--accent);
+  background: var(--wash);
+}
+.onlineTools small {
+  color: var(--muted);
+  margin-right: auto;
+}
+.helpContent {
+  overflow-y: auto;
+  min-height: 0;
+}
+.helpContent .product {
+  padding-bottom: 0;
+}
+.helpContent h3 {
+  font-size: 14px;
+  margin: 16px 8px 6px;
+}
+.helpContent p {
+  margin: 8px 0;
+  color: var(--muted);
+}
+.helpContent .urlRow {
+  padding: 10px 8px;
+}
+.toolLogo {
+  background: #f5f8ff;
+  flex: none;
+}
+.toolLogo img {
+  object-fit: contain;
+  display: block;
+}
+.toolCard {
+  border-top: 2px solid color-mix(in srgb, var(--brand) 70%, var(--border));
+}

@@ -42,34 +42,35 @@ export async function smoke({
       .trim()
   }
   await run('project', async () => {
-    await dispatch('folder',{path:home})
+    await dispatch('folder', { path: home })
     return active().name
   })
-  await run('explorer',async()=>{
+  await run('explorer', async () => {
     await renderSide('explorer')
-    const rightClick=b=>b.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))
+    const rightClick = (b) =>
+      b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
     rightClick($('[data-dir$="/Make Demo"]'))
     $('#popup [data-act=mkdir]').click()
-    $('#answer').value='temporary'
+    $('#answer').value = 'temporary'
     $('[data-answer=yes]').click()
-    await until(()=>$('[data-dir$="/temporary"]'))
-    const path=home+'/deletable.txt'
-    await api('save',{path,text:'test'})
+    await until(() => $('[data-dir$="/temporary"]'))
+    const path = home + '/deletable.txt'
+    await api('save', { path, text: 'test' })
     await renderSide('explorer')
     rightClick($('[data-file$="/deletable.txt"]'))
     $('#popup [data-act=deleteFile]').click()
     $('[data-answer=yes]').click()
-    await until(()=>!$('[data-file$="/deletable.txt"]'))
-    if(await api('exists',{path}))throw Error('delete failed')
+    await until(() => !$('[data-file$="/deletable.txt"]'))
+    if (await api('exists', { path })) throw Error('delete failed')
     return 'ok'
   })
-  await run('preferences',async()=>{
-   const {pack,unpack}=await import('../src/preferences')
-   const path=home+'/settings.zip'
-   await api('exportPrefs',{path,bytes:Array.from(pack(p))})
-   const data=unpack(await api('importPrefs',{path}),p)
-   if(data.theme!==p.theme||!(await api('fonts')).length)throw Error('settings')
-   return 'ok'
+  await run('preferences', async () => {
+    const { pack, unpack } = await import('../src/preferences')
+    const path = home + '/settings.zip'
+    await api('exportPrefs', { path, bytes: Array.from(pack(p)) })
+    const data = unpack(await api('importPrefs', { path }), p)
+    if (data.theme !== p.theme || !(await api('fonts')).length) throw Error('settings')
+    return 'ok'
   })
   await run('gallery', async () => {
     await dispatch('props')
@@ -153,27 +154,37 @@ export async function smoke({
     }
     return [await answer('configure'), await answer('cmakeBuild')]
   })
-  await run('msvc', async ()=>{
-   const cl=p.compilers.find(t=>/\/cl\.exe$/i.test(t))
-   if(!cl)return 'not installed'
-   const result=await api('exec',{tool:cl,args:['/nologo','/c','agent-demo.cpp','/Foagent.obj'],cwd:home,msvc:cl})
-   return result.code?result:await api('exists',{path:home+'/agent.obj'})
+  await run('msvc', async () => {
+    const cl = p.compilers.find((t) => /\/cl\.exe$/i.test(t))
+    if (!cl) return 'not installed'
+    const result = await api('exec', {
+      tool: cl,
+      args: ['/nologo', '/c', 'agent-demo.cpp', '/Foagent.obj'],
+      cwd: home,
+      msvc: cl,
+    })
+    return result.code ? result : await api('exists', { path: home + '/agent.obj' })
   })
   await run('preview', async () => {
     await open(home + '/web.html')
     await dispatch('preview')
-    let html=$('iframe').srcdoc
-    await open(home+'/web.html')
+    let html = $('iframe').srcdoc
+    await open(home + '/web.html')
     await build('go')
-    await until(()=>termText().includes('Serving HTTP'))
-    const result=await api('exec',{tool:'curl.exe',args:['--silent',$('#serverLink').title],cwd:home})
+    await until(() => termText().includes('Serving HTTP'))
+    const result = await api('exec', {
+      tool: 'curl.exe',
+      args: ['--silent', $('#serverLink').title],
+      cwd: home,
+    })
     await dispatch('stop')
-    return [html,result.out]
+    return [html, result.out]
   })
   await run('luogu', async () => {
     await luogu()
-    if(!$('.problemItem[data-pid]')) throw Error($('.paper').textContent)
-    $('#pid').value='P1001';$('#fetch').click()
+    if (!$('.problemItem[data-pid]')) throw Error($('.paper').textContent)
+    $('#pid').value = 'P1001'
+    $('#fetch').click()
     await until(() => $('#useSample'))
     return [
       $('.paper').textContent.slice(0, 150),
@@ -205,13 +216,27 @@ export async function smoke({
       return Array.from({ length: b.length }, (_, i) => b.getLine(i).translateToString(true)).join('\n')
     }
     await until(() => shellText().includes('\n42'))
-    p.terminalProfile='CMD'
-    document.querySelector('.xterm-helper-textarea').dispatchEvent(new KeyboardEvent('keydown',{ctrlKey:true,shiftKey:true,code:'Backquote',key:'~',bubbles:true,cancelable:true}))
-    await until(()=>terms.shell2?.running)
+    p.terminalProfile = 'CMD'
+    document
+      .querySelector('.xterm-helper-textarea')
+      .dispatchEvent(
+        new KeyboardEvent('keydown', {
+          ctrlKey: true,
+          shiftKey: true,
+          code: 'Backquote',
+          key: '~',
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    await until(() => terms.shell2?.running)
     await sleep(450)
-    await sendTerm('shell2','echo tab-two\r')
-    await until(()=>terms.shell2.running&&terms.shell1.running&&document.querySelectorAll('.shellTab').length===2)
-    await sendTerm('shell2','exit\r')
+    await sendTerm('shell2', 'echo tab-two\r')
+    await until(
+      () =>
+        terms.shell2.running && terms.shell1.running && document.querySelectorAll('.shellTab').length === 2,
+    )
+    await sendTerm('shell2', 'exit\r')
     await sendTerm('shell1', 'exit\r')
     return 'ok'
   })
@@ -248,18 +273,24 @@ export async function smoke({
     $('#finish').click()
     return [active().text, (await api('read', { path: home + '/agent-added.hpp' })).text]
   })
-  await run('folders',async()=>{
-    for(const [folder,target] of [['Make','demo.exe'],['CMake','.superdev/cmake/bin/cmakeSum.exe'],['VS','built.txt'],['Py','']]){
-      if(folder==='VS'&&p.msbuild==='MSBuild.exe')continue
-      const path=home+'/'+folder+' Demo'
-      await dispatch('folder',{path})
-      const action=build(folder==='Py'?'go':'build')
-      await until(()=>$('[data-answer]'))
-      $(folder==='Py'?'[data-answer=skip]':'[data-answer=yes]').click()
+  await run('folders', async () => {
+    for (const [folder, target] of [
+      ['Make', 'demo.exe'],
+      ['CMake', '.superdev/cmake/bin/cmakeSum.exe'],
+      ['VS', 'built.txt'],
+      ['Py', ''],
+    ]) {
+      if (folder === 'VS' && p.msbuild === 'MSBuild.exe') continue
+      const path = home + '/' + folder + ' Demo'
+      await dispatch('folder', { path })
+      const action = build(folder === 'Py' ? 'go' : 'build')
+      await until(() => $('[data-answer]'))
+      $(folder === 'Py' ? '[data-answer=skip]' : '[data-answer=yes]').click()
       await action
-      if(target&&!await api('exists',{path:path+'/'+target}))throw Error(folder+' failed')
-      if(folder==='VS'&&!(await api('read',{path:path+'/built.txt'})).text.includes('Debug|x64'))throw Error('configuration')
-      if(!target)await until(()=>termText().includes('py fixture'))
+      if (target && !(await api('exists', { path: path + '/' + target }))) throw Error(folder + ' failed')
+      if (folder === 'VS' && !(await api('read', { path: path + '/built.txt' })).text.includes('Debug|x64'))
+        throw Error('configuration')
+      if (!target) await until(() => termText().includes('py fixture'))
     }
     return 'ok'
   })

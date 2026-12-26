@@ -2,11 +2,11 @@ import { basicSetup } from 'codemirror'
 import { EditorView, keymap, gutter, GutterMarker, WidgetType, Decoration } from '@codemirror/view'
 import { EditorState, Compartment, StateEffect, StateField, Prec } from '@codemirror/state'
 import { indentWithTab, undo, redo, indentMore, indentLess, toggleComment } from '@codemirror/commands'
-import {findNext} from '@codemirror/search'
-import {findPanel,showSearch} from './find'
-import {sticky} from './sticky'
-import {markdown} from '@codemirror/lang-markdown'
-import {foldAll,unfoldAll,toggleFold} from '@codemirror/language'
+import { findNext } from '@codemirror/search'
+import { findPanel, showSearch } from './find'
+import { sticky } from './sticky'
+import { markdown } from '@codemirror/lang-markdown'
+import { foldAll, unfoldAll, toggleFold } from '@codemirror/language'
 import { snippetCompletion, startCompletion } from '@codemirror/autocomplete'
 import { indentUnit, syntaxHighlighting, HighlightStyle } from '@codemirror/language'
 import { highlightTree, tags as t } from '@lezer/highlight'
@@ -18,7 +18,8 @@ import { css } from '@codemirror/lang-css'
 import { json } from '@codemirror/lang-json'
 import { ext } from './icons'
 const languages = {
-  md:markdownEditor, markdown:markdownEditor,
+  md: markdownEditor,
+  markdown: markdownEditor,
   cpp,
   c,
   cc: cpp,
@@ -35,34 +36,43 @@ const languages = {
   css,
   json,
 }
-const fencedLanguage=name=>{
- const type=({'c++':'cpp',python:'py',javascript:'js',typescript:'ts'})[name.toLowerCase()]||name.toLowerCase()
- if(['md','markdown'].includes(type)||!Object.hasOwn(languages,type))return null
- return languages[type]().language
+const fencedLanguage = (name) => {
+  const type =
+    { 'c++': 'cpp', python: 'py', javascript: 'js', typescript: 'ts' }[name.toLowerCase()] ||
+    name.toLowerCase()
+  if (['md', 'markdown'].includes(type) || !Object.hasOwn(languages, type)) return null
+  return languages[type]().language
 }
-function markdownEditor(){return markdown({codeLanguages:fencedLanguage})}
-export function highlightFences(page){
- for(const el of page.querySelectorAll('pre > code[class^="language-"]')){
-  const language=fencedLanguage(el.className.slice(9))
-  const text=el.textContent
-  if(!language||text.length>100000)continue
-  let cursor=0
-  const output=document.createDocumentFragment()
-  highlightTree(language.parser.parse(text),highlight,(from,to,cls)=>{
-    const span=document.createElement('span')
-    span.className=cls;span.textContent=text.slice(from,to)
-    output.append(text.slice(cursor,from),span);cursor=to
-  })
-  output.append(text.slice(cursor));el.replaceChildren(output)
- }
+function markdownEditor() {
+  return markdown({ codeLanguages: fencedLanguage })
+}
+export function highlightFences(page) {
+  for (const el of page.querySelectorAll('pre > code[class^="language-"]')) {
+    const language = fencedLanguage(el.className.slice(9))
+    const text = el.textContent
+    if (!language || text.length > 100000) continue
+    let cursor = 0
+    const output = document.createDocumentFragment()
+    highlightTree(language.parser.parse(text), highlight, (from, to, cls) => {
+      const span = document.createElement('span')
+      span.className = cls
+      span.textContent = text.slice(from, to)
+      output.append(text.slice(cursor, from), span)
+      cursor = to
+    })
+    output.append(text.slice(cursor))
+    el.replaceChildren(output)
+  }
 }
 function c() {
   return cpp()
 }
 const highlight = HighlightStyle.define([
- {tag:t.heading,color:'var(--accent)',fontWeight:'700'},
- {tag:t.strong,fontWeight:'700'},{tag:t.emphasis,fontStyle:'italic'},{tag:[t.link,t.url],color:'var(--type)',textDecoration:'underline'},
- {tag:t.monospace,color:'var(--string)'},
+  { tag: t.heading, color: 'var(--accent)', fontWeight: '700' },
+  { tag: t.strong, fontWeight: '700' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: [t.link, t.url], color: 'var(--type)', textDecoration: 'underline' },
+  { tag: t.monospace, color: 'var(--string)' },
   { tag: [t.keyword, t.controlKeyword, t.modifier, t.operatorKeyword], color: 'var(--kw)' },
   { tag: [t.string, t.special(t.string), t.regexp, t.attributeValue], color: 'var(--string)' },
   { tag: [t.typeName, t.className, t.tagName, t.standard(t.variableName)], color: 'var(--type)' },
@@ -213,7 +223,9 @@ export function create(parent, doc, p, onChange = () => {}, action = () => {}) {
               },
             ]),
           ),
-          findPanel, basicSetup, ...(parent.classList.contains('editor')?[sticky]:[]),
+          findPanel,
+          basicSetup,
+          ...(parent.classList.contains('editor') ? [sticky] : []),
           syntaxHighlighting(highlight),
           settings.of(options(p)),
           ...(language
@@ -280,7 +292,11 @@ export function create(parent, doc, p, onChange = () => {}, action = () => {}) {
     ({
       undo,
       redo,
-      find:v=>showSearch(v,false), replace:v=>showSearch(v,true),foldAll,unfoldAll,fold:toggleFold,
+      find: (v) => showSearch(v, false),
+      replace: (v) => showSearch(v, true),
+      foldAll,
+      unfoldAll,
+      fold: toggleFold,
       next: findNext,
       comment: toggleComment,
       complete: startCompletion,

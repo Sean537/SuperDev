@@ -18,6 +18,7 @@ function add(name, folder, license) {
     }
   }
 }
+add('Devicon 2.18.0 – https://github.com/devicons/devicon (tool icons)', 'tauri-app/public/tool-icons', 'MIT')
 const packages = JSON.parse(readFileSync('tauri-app/package-lock.json', 'utf8')).packages
 for (const [path, meta] of Object.entries(packages)) {
   if (!path || meta.dev || !existsSync(join('tauri-app', path))) continue

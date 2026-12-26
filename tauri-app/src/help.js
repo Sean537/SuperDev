@@ -28,7 +28,7 @@ export async function help(id, { dialog, api, version, actions }) {
     if (b) api('helpLink', { key: b.dataset.link })
   })
   if (id === 'about')
-    body.innerHTML=`<p>创意无限 · Creative Infinite.</p>
+    body.innerHTML = `<p>创意无限 · Creative Infinite.</p>
     <h3>作者 · Sean537</h3>${links.contact.map(row).join('')}
     <h3>开源仓库</h3>${links.repos.map(row).join('')}
     <p><small>基于 Rust、Tauri、CodeMirror 和 xterm.js。第三方许可见程序目录的 licenses 文件夹。</small></p>`

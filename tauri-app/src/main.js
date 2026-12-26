@@ -1,5 +1,5 @@
 import './style.css'
-import {buildProject,detectWorkspace,solutionInfo,runKind,isCl,msvcArgs} from './workspace'
+import { buildProject, detectWorkspace, solutionInfo, runKind, isCl, msvcArgs } from './workspace'
 import { configureAI, requestAI, complete } from './ai'
 import { profiles, terminalPlan } from './terminalProfile'
 import { version } from '../package.json'
@@ -41,8 +41,10 @@ function detect() {
   p.git ||= find(/^git(\.exe)?$/i) || 'git'
   p.format ||= find(/^clang-format(\.exe)?$/i) || 'clang-format'
   p.cmake ||= find(/^cmake(\.exe)?$/i) || 'cmake'
-  p.msbuild ||= find(/^msbuild(\.exe)?$/i)||'MSBuild.exe'
-  p.make ||= find(/^(mingw32-make|make)(\.exe)?$/i)||(navigator.userAgent.includes('Windows')?'mingw32-make':'make')
+  p.msbuild ||= find(/^msbuild(\.exe)?$/i) || 'MSBuild.exe'
+  p.make ||=
+    find(/^(mingw32-make|make)(\.exe)?$/i) ||
+    (navigator.userAgent.includes('Windows') ? 'mingw32-make' : 'make')
   p.gdb ||= find(/^gdb(\.exe)?$/i) || 'gdb'
   p.clangd ||= find(/^clangd(\.exe)?$/i) || 'clangd'
 }
@@ -57,7 +59,12 @@ const opt = (list, selected, fn = (x) => x) =>
   list
     .map((x) => `<option value="${esc(x)}" ${selected === x ? 'selected' : ''}>${esc(fn(x))}</option>`)
     .join('')
-const toolName = (x) => isCl(x)?'MSVC · '+(x.match(/MSVC[\\/]([\d.]+)/i)?.[1]||'cl.exe'): (x ? base(dir(dir(x))) + ' · ' + base(x).replace(/\.exe$/i, '') : '选择编译器')
+const toolName = (x) =>
+  isCl(x)
+    ? 'MSVC · ' + (x.match(/MSVC[\\/]([\d.]+)/i)?.[1] || 'cl.exe')
+    : x
+      ? base(dir(dir(x))) + ' · ' + base(x).replace(/\.exe$/i, '')
+      : '选择编译器'
 const pick = (kind = 'file', name = '', path = root) => api('pick', { kind, name, path })
 const read = (path) => api('read', { path })
 const exec = (tool, args, cwd = root, input = '', bin = dir(p.compiler)) =>
@@ -94,7 +101,8 @@ p.sideWidth ||= 265
 p.bottomHeight ||= 255
 theme()
 let root = '',
-  proj = null,workspace=null,
+  proj = null,
+  workspace = null,
   side = 'explorer',
   current = 0,
   vertical = false,
@@ -147,7 +155,7 @@ $('#app').innerHTML = `<header>
    )}<div class="grow"></div><button id="clear" title="清屏">${ic('Trash2')}</button><button id="maximize" title="展开">${ic('Maximize2')}</button><button data-act="panel">${ic('X')}</button></div>
  <div class="panel" id="run"></div><div id="terminalTabs" hidden></div><div class="panel" id="problems"></div><div class="panel" id="sample"><div><select id="cases"><option>自定义样例</option></select><button data-act="sample" class="primary">${ic('Play')} 测试</button></div><textarea id="stdin" placeholder="标准输入"></textarea><textarea id="expected" placeholder="预期输出"></textarea><pre id="actual">等待运行</pre></div><pre class="panel" id="log"></pre></div>
  </div></main>
-<footer><button data-act="git">${ic('GitBranch', 15)}<span id="branch">Git</span></button><button data-act="props" id="projectName"></button><div class="grow"></div><span id="position"></span><span id="encoding"></span><span id="language">Super Dev</span><button data-act="tools">${ic('Boxes', 15)} 工具中心</button><button id="aiStatus" title="AI 助手">${ic('Sparkles',16)} AI</button></footer><div id="toast"></div>`
+<footer><button data-act="git">${ic('GitBranch', 15)}<span id="branch">Git</span></button><button data-act="props" id="projectName"></button><div class="grow"></div><span id="position"></span><span id="encoding"></span><span id="language">Super Dev</span><button data-act="tools">${ic('Boxes', 15)} 工具中心</button><button id="aiStatus" title="AI 助手">${ic('Sparkles', 16)} AI</button></footer><div id="toast"></div>`
 if (native) {
   const win = getCurrentWindow()
   const sync = async () => {
@@ -163,7 +171,12 @@ if (native) {
   win.onResized(sync)
   sync()
 }
-$('#aiStatus').onclick=e=>{const rect=e.currentTarget.getBoundingClientRect();popup(groups.aiMenu.slice(1),rect.right,rect.top);const menu=$('#popup');menu.style.top=Math.max(4,rect.top-menu.offsetHeight-5)+'px'}
+$('#aiStatus').onclick = (e) => {
+  const rect = e.currentTarget.getBoundingClientRect()
+  popup(groups.aiMenu.slice(1), rect.right, rect.top)
+  const menu = $('#popup')
+  menu.style.top = Math.max(4, rect.top - menu.offsetHeight - 5) + 'px'
+}
 function compilers() {
   $('#compiler').innerHTML = opt(p.compilers, p.compiler, toolName) + `<option value="">配置工具链…</option>`
   $('#compiler').title = p.compiler
@@ -313,7 +326,7 @@ function popup(ids, x, y, info = {}) {
   m.style.left = Math.max(4, Math.min(innerWidth - m.offsetWidth - 6, x)) + 'px'
   m.style.top = Math.max(4, Math.min(innerHeight - m.offsetHeight - 6, y)) + 'px'
 }
-document.addEventListener('contextmenu',e=>e.preventDefault(),true)
+document.addEventListener('contextmenu', (e) => e.preventDefault(), true)
 document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('#popup,[data-menu]')) closePopup()
 })
@@ -322,7 +335,11 @@ document.addEventListener('click', (e) => {
   if (!b || ($('.dialog') && b.closest('.menurow'))) return
   let { menu, act, panel } = b.dataset
   if (menu) return showMenu(b)
-  if(b.classList.contains('nav')&&side===act&&!$('aside').hidden){$('aside').hidden=true;b.classList.remove('active');return}
+  if (b.classList.contains('nav') && side === act && !$('aside').hidden) {
+    $('aside').hidden = true
+    b.classList.remove('active')
+    return
+  }
   if (act === 'debug' && b.classList.contains('nav')) {
     $('aside').hidden = false
     return renderSide('debug')
@@ -347,19 +364,27 @@ document.addEventListener(
       (e.target.matches('input,textarea,select') &&
         !e.target.closest('.cm-editor,.xterm') &&
         !e.key.startsWith('F')) ||
-      (e.target.closest('.xterm') && !(e.key.startsWith('F') || (e.ctrlKey && (e.key === 'j'||e.code==='Backquote'))))
+      (e.target.closest('.xterm') &&
+        !(e.key.startsWith('F') || (e.ctrlKey && (e.key === 'j' || e.code === 'Backquote'))))
     )
       return
     let key =
       (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') +
       (e.altKey ? 'Alt+' : '') +
       (e.shiftKey ? 'Shift+' : '') +
-      (e.code==='BracketLeft'?'[':e.code==='Backquote'?'`':e.code === 'Space' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key)
+      (e.code === 'BracketLeft'
+        ? '['
+        : e.code === 'Backquote'
+          ? '`'
+          : e.code === 'Space'
+            ? 'Space'
+            : e.key.length === 1
+              ? e.key.toUpperCase()
+              : e.key)
     const act = Object.keys(actions).find((k) => shortcut(k).toLowerCase() === key.toLowerCase())
     if (
       !act ||
-      (['undo', 'redo', 'copy', 'paste', 'cut', 'comment'].includes(act) &&
-        e.target.closest('.cm-editor'))
+      (['undo', 'redo', 'copy', 'paste', 'cut', 'comment'].includes(act) && e.target.closest('.cm-editor'))
     )
       return
     e.preventDefault()
@@ -381,8 +406,9 @@ function recent(path) {
 }
 function footer() {
   const d = active()
-  const kind=runKind(workspace,d?.special?null:d)
-  actions.go[1]=$('.mainRun span').textContent=({python:'运行',js:'运行',web:'启动本地服务器',markdown:'预览'})[kind]||'编译运行'
+  const kind = runKind(workspace, d?.special ? null : d)
+  actions.go[1] = $('.mainRun span').textContent =
+    { python: '运行', js: '运行', web: '启动本地服务器', markdown: '预览' }[kind] || '编译运行'
   $('#projectName').textContent = proj?.name || workspace?.file || base(root) || '未打开文件夹'
   $('#position').textContent = d?.line ? `行 ${d.line}，列 ${d.col}` : ''
   $('#encoding').textContent =
@@ -409,11 +435,12 @@ function tabUI() {
           .join('')
       : `<div class="tab selected">${ic(i ? 'Columns2' : 'House')}${i ? '新编辑组' : '欢迎使用'}${i ? `<button data-collapse>${ic('X', 14)}</button>` : ''}</div>`
     bar.scrollLeft = left
-    const selected=$('.selected',bar)
-    if(selected&&!document.body.classList.contains('movingTab')){
-      const b=bar.getBoundingClientRect(),t=selected.getBoundingClientRect()
-      if(t.left<b.left)bar.scrollLeft+=t.left-b.left
-      else if(t.right>b.right)bar.scrollLeft+=t.right-b.right
+    const selected = $('.selected', bar)
+    if (selected && !document.body.classList.contains('movingTab')) {
+      const b = bar.getBoundingClientRect(),
+        t = selected.getBoundingClientRect()
+      if (t.left < b.left) bar.scrollLeft += t.left - b.left
+      else if (t.right > b.right) bar.scrollLeft += t.right - b.right
     }
   })
   footer()
@@ -446,14 +473,15 @@ async function display(i = 0, d = null, grab = true) {
   if (d.special) return d.render(node)
   let { create } = await code()
   if (g.active !== d || g.view) return
-  node.innerHTML = `<div class="crumb">${ic('Folder', 14)}${esc(base(dir(d.path)) || '未保存')} ${ic('ChevronRight', 14)}${fileIcon(d.name)}${esc(d.name)}<div class="grow"></div>${['md','markdown','html', 'htm'].includes(ext(d.name)) ? btn('preview', true) : ''}</div><div class="editor"></div>`
+  node.innerHTML = `<div class="crumb">${ic('Folder', 14)}${esc(base(dir(d.path)) || '未保存')} ${ic('ChevronRight', 14)}${fileIcon(d.name)}${esc(d.name)}<div class="grow"></div>${['md', 'markdown', 'html', 'htm'].includes(ext(d.name)) ? btn('preview', true) : ''}</div><div class="editor"></div>`
   g.view = create(
     $('.editor', node),
     d,
     p,
     () => {
       if (!$('[data-tab="' + d.id + '"] .dirty')) tabUI()
-      if (/\.(html?|css|md|markdown)$/i.test(d.name)) for (const g of sets) if (g.active?.preview) g.active.update?.()
+      if (/\.(html?|css|md|markdown)$/i.test(d.name))
+        for (const g of sets) if (g.active?.preview) g.active.update?.()
     },
     (kind, data) => {
       let index = sets.findIndex((x) => x.active === d)
@@ -507,44 +535,66 @@ async function add(doc, i = current) {
   if (side === 'explorer') renderSide(side)
   return d
 }
-function choice(title,items){
- if(items.length<2)return items[0]
- return new Promise(resolve=>{
-  const el=dialog(title,'Layers',`<div class="pad">${items.map((name,i)=>`<button class="treeRow" data-option="${i}" title="${esc(name)}">${fileIcon(name)}<span>${esc(name)}</span></button>`).join('')}</div>`)
-  const done=x=>{dismiss();resolve(x)}
-  $('[data-dismiss]',el).onclick=()=>done(null)
-  $$('[data-option]',el).forEach(b=>b.onclick=()=>done(items[+b.dataset.option]))
- })
+function choice(title, items) {
+  if (items.length < 2) return items[0]
+  return new Promise((resolve) => {
+    const el = dialog(
+      title,
+      'Layers',
+      `<div class="pad">${items.map((name, i) => `<button class="treeRow" data-option="${i}" title="${esc(name)}">${fileIcon(name)}<span>${esc(name)}</span></button>`).join('')}</div>`,
+    )
+    const done = (x) => {
+      dismiss()
+      resolve(x)
+    }
+    $('[data-dismiss]', el).onclick = () => done(null)
+    $$('[data-option]', el).forEach((b) => (b.onclick = () => done(items[+b.dataset.option])))
+  })
 }
-async function openFolder(path,selected=''){
- const list=await api('list',{path})
- const ws=detectWorkspace(list,selected)
- const alternatives=ws.projects.filter(f=>ext(f)===ext(ws.file)&&['sln','dev'].includes(ext(f)))
- if(!selected&&alternatives.length>1){
-  const file=await choice('选择项目',alternatives)
-  if(!file)return
-  return openFolder(path,file)
- }
- if(ws.kind==='dev')$('aside').hidden=false
- if(ws.kind==='dev')return open(path+'/'+ws.file)
- if(ws.kind==='sln'){
-  const sln=solutionInfo((await read(path+'/'+ws.file)).text)
-  ws.solution=sln;ws.config=sln.configs.find(c=>/^Debug\|x64$/i.test(c))||sln.configs[0]||'Debug|x64'
- }
- root=path;workspace=ws;proj=null;opened.clear()
- $('aside').hidden=false
- const initial=({python:ws.python||ws.requirements,web:ws.html,cmake:ws.source||ws.file,make:ws.source||ws.file,sln:ws.file})[ws.kind]||ws.source||ws.python||ws.html
- if(initial)await open(path+'/'+initial,current,true)
- else if(active()?.path&&!active().path.startsWith(root+'/'))await dispatch('welcome')
- footer();await renderSide('explorer')
+async function openFolder(path, selected = '') {
+  const list = await api('list', { path })
+  const ws = detectWorkspace(list, selected)
+  const alternatives = ws.projects.filter((f) => ext(f) === ext(ws.file) && ['sln', 'dev'].includes(ext(f)))
+  if (!selected && alternatives.length > 1) {
+    const file = await choice('选择项目', alternatives)
+    if (!file) return
+    return openFolder(path, file)
+  }
+  if (ws.kind === 'dev') $('aside').hidden = false
+  if (ws.kind === 'dev') return open(path + '/' + ws.file)
+  if (ws.kind === 'sln') {
+    const sln = solutionInfo((await read(path + '/' + ws.file)).text)
+    ws.solution = sln
+    ws.config = sln.configs.find((c) => /^Debug\|x64$/i.test(c)) || sln.configs[0] || 'Debug|x64'
+  }
+  root = path
+  workspace = ws
+  proj = null
+  opened.clear()
+  $('aside').hidden = false
+  const initial =
+    {
+      python: ws.python || ws.requirements,
+      web: ws.html,
+      cmake: ws.source || ws.file,
+      make: ws.source || ws.file,
+      sln: ws.file,
+    }[ws.kind] ||
+    ws.source ||
+    ws.python ||
+    ws.html
+  if (initial) await open(path + '/' + initial, current, true)
+  else if (active()?.path && !active().path.startsWith(root + '/')) await dispatch('welcome')
+  footer()
+  await renderSide('explorer')
 }
-async function open(path, i = current, raw=false) {
+async function open(path, i = current, raw = false) {
   if (!path) return
-  if(!raw&&ext(path)==='sln')return openFolder(dir(path),base(path))
+  if (!raw && ext(path) === 'sln') return openFolder(dir(path), base(path))
   if (ext(path) === 'dev') {
     let data = await api('project', { args: ['open', path, p.migrate ? 'migrate' : '', '', '', p.codec] })
     proj = data
-    workspace=detectWorkspace(await api('list',{path:data.root}),base(path))
+    workspace = detectWorkspace(await api('list', { path: data.root }), base(path))
     root = data.root
     opened.clear()
     recent(path)
@@ -693,15 +743,22 @@ for (let el of $$('section[data-group]')) {
   }
   el.ondragstart = (e) => {
     let t = e.target.closest('[data-tab]')
-    if(t){document.body.classList.add('movingTab');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('app/tab',t.dataset.tab)}
+    if (t) {
+      document.body.classList.add('movingTab')
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData('app/tab', t.dataset.tab)
+    }
   }
   el.ondragover = (e) => {
     if (!e.dataTransfer.types.some((t) => ['app/tab', 'app/file'].includes(t))) return
     e.preventDefault()
-    if(!el.classList.contains('drop')){$$('section.drop').forEach(x=>x.classList.remove('drop'));el.classList.add('drop')}
+    if (!el.classList.contains('drop')) {
+      $$('section.drop').forEach((x) => x.classList.remove('drop'))
+      el.classList.add('drop')
+    }
   }
   el.ondragleave = (e) => {
-    if(e.relatedTarget&&!el.contains(e.relatedTarget))el.classList.remove('drop')
+    if (e.relatedTarget && !el.contains(e.relatedTarget)) el.classList.remove('drop')
   }
   el.ondrop = async (e) => {
     el.classList.remove('drop')
@@ -712,7 +769,7 @@ for (let el of $$('section[data-group]')) {
     let tab = e.target.closest('[data-tab]')
     let idx = tab ? sets[i].docs.findIndex((x) => x.id === +tab.dataset.tab) : undefined
     if (path && !all().find((x) => x.path === path)) return open(path, i)
-    if(tab&&id===+tab.dataset.tab)return
+    if (tab && id === +tab.dataset.tab) return
     await moveDoc(
       all().find((x) => (id ? x.id === id : x.path === path)),
       i,
@@ -721,7 +778,15 @@ for (let el of $$('section[data-group]')) {
   }
 }
 
-for(const event of ['dragend','drop'])document.addEventListener(event,()=>{document.body.classList.remove('movingTab');$$('section.drop').forEach(el=>el.classList.remove('drop'))},true)
+for (const event of ['dragend', 'drop'])
+  document.addEventListener(
+    event,
+    () => {
+      document.body.classList.remove('movingTab')
+      $$('section.drop').forEach((el) => el.classList.remove('drop'))
+    },
+    true,
+  )
 function welcome(node, i) {
   if (i || sets[1].docs.length) {
     node.innerHTML = `<div class="emptyGroup">${ic('Columns2', 42)}<h3>拖动标签到这里</h3><p>也可以打开另一份文件，独立编辑</p><div>${btn('open', true, 'soft')} ${btn('new', true, 'soft')}</div></div>`
@@ -786,7 +851,7 @@ function setup(index = 0) {
     icon,
     `<div class="intro"><div class="stepdots">${steps.map((_, i) => `<button data-step="${i}" class="${i <= index ? 'filled' : ''}"></button>`).join('')}</div><h1>${title}</h1><p>${hint}</p>
  ${index === 0 ? themeCards() : index === 1 ? `<div class="field"><b>默认 C++ 编译器</b><select id="firstCompiler">${opt(p.compilers, p.compiler)}<option value="">暂不配置</option></select></div><div class="firstTools"><button id="browse" class="soft">${ic('FolderOpen')}手动选择</button>${btn('tools', true, 'soft')}</div>` : `<div class="guide">${['new', 'open', 'go', 'split', 'shell', 'settings'].map((k) => `<div>${ic(actions[k][0], 21)}${actions[k][1]} <kbd>${esc(shortcut(k))}</kbd></div>`).join('')}</div>`}
- ${index===1?`<button class="onlineTools soft" data-act="tools">${ic('CloudDownload')}在线下载编译器 <small>WinLibs GCC　·　LLVM-MinGW</small>${ic('ArrowRight')}</button>`:''}
+ ${index === 1 ? `<button class="onlineTools soft" data-act="tools">${ic('CloudDownload')}在线下载编译器 <small>WinLibs GCC　·　LLVM-MinGW</small>${ic('ArrowRight')}</button>` : ''}
  <div class="end"><button id="skip">跳过引导</button><div class="grow"></div>${index ? `<button data-step="${index - 1}">上一步</button>` : ''}<button class="primary" id="next">${index === 2 ? '进入工作区' : '下一步'} ${ic('ArrowRight')}</button></div></div>`,
     'wizard',
   )
@@ -956,13 +1021,16 @@ async function settings(page = 'look', lang = p.defaultLang) {
         'check',
       )
   if (page === 'compiler')
-    fields.innerHTML +=field('msbuild','MSBuild','用于 Visual Studio 解决方案。','path')+field('make','Make','用于 Makefile 或 Makefile.win。','path')+
+    fields.innerHTML +=
+      field('msbuild', 'MSBuild', '用于 Visual Studio 解决方案。', 'path') +
+      field('make', 'Make', '用于 Makefile 或 Makefile.win。', 'path') +
       field(
         'semantic',
         'clangd 语义分析',
         '启用 C/C++ 补全、声明、定义与签名。额外占用内存，空闲 25 秒后自动退出。',
         'check',
-      ) + field('clangd', 'clangd 路径', '可使用 LLVM 或 Qt Creator 随附的 clangd。', 'path')
+      ) +
+      field('clangd', 'clangd 路径', '可使用 LLVM 或 Qt Creator 随附的 clangd。', 'path')
   if (page === 'assistant') configureAI(fields, p, field, persist)
   if (page === 'keys') {
     fields.innerHTML =
@@ -1005,26 +1073,51 @@ async function settings(page = 'look', lang = p.defaultLang) {
       field('sideWidth', '侧栏宽度', '也可拖动侧栏边缘调整。', 'number') +
       field('bottomHeight', '面板高度', '终端、样例测试和输出共用。', 'number') +
       `<button class="soft" id="config">${ic('FolderOpen')}打开配置目录</button> ${btn('setup', true, 'soft')}`
-  if(page==='look')import('./preferences').then(m=>{if(el.isConnected)m.fontPicker($('[data-key=font]',el),api)})
-  if ($('#config')){
-    $('#config').onclick=()=>api('reveal',{path:ctx.home+'/config'})
-    fields.insertAdjacentHTML('beforeend',`<div class="row configBtns"><button id="exportPrefs" class="soft">${ic('Download')}导出设置 ZIP</button><button id="importPrefs" class="soft">${ic('FolderOpen')}导入设置 ZIP</button></div><p>包含主题、默认源、扩展和工具路径。不会包含最近文件、密钥、备份或浏览器数据。</p>`)
-    $('#exportPrefs').onclick=async()=>{
-      const path=await pick('save','SuperDev-settings.zip',ctx.home)
-      if(!path)return
-      const {pack}=await import('./preferences')
-      await api('exportPrefs',{path:/\.zip$/i.test(path)?path:path+'.zip',bytes:Array.from(pack(p))})
+  if (page === 'look')
+    import('./preferences').then((m) => {
+      if (el.isConnected) m.fontPicker($('[data-key=font]', el), api)
+    })
+  if ($('#config')) {
+    $('#config').onclick = () => api('reveal', { path: ctx.home + '/config' })
+    fields.insertAdjacentHTML(
+      'beforeend',
+      `<div class="row configBtns"><button id="exportPrefs" class="soft">${ic('Download')}导出设置 ZIP</button><button id="importPrefs" class="soft">${ic('FolderOpen')}导入设置 ZIP</button></div><p>包含主题、默认源、扩展和工具路径。不会包含最近文件、密钥、备份或浏览器数据。</p>`,
+    )
+    $('#exportPrefs').onclick = async () => {
+      const path = await pick('save', 'SuperDev-settings.zip', ctx.home)
+      if (!path) return
+      const { pack } = await import('./preferences')
+      await api('exportPrefs', {
+        path: /\.zip$/i.test(path) ? path : path + '.zip',
+        bytes: Array.from(pack(p)),
+      })
       toast('设置已导出')
     }
-    $('#importPrefs').onclick=async()=>{
-      const path=await pick('file','',ctx.home)
-      if(!path)return
-      const {unpack}=await import('./preferences')
-      const prefs=unpack(await api('importPrefs',{path}),p)
-      if(!await ask('应用此配置？',null,'会替换本机设置、可执行工具路径和 AI 接口。请仅导入可信的备份。原设置保存在 config/studio.before-import.json。'))return
-      await api('save',{path:ctx.home+'/config/studio.before-import.json',text:JSON.stringify(p,null,2)})
-      Object.assign(p,prefs);detect();await persist();theme();compilers()
-      sets.forEach(g=>g.view?.configure());settings('layout');toast('已导入设置，新终端使用导入的配置')
+    $('#importPrefs').onclick = async () => {
+      const path = await pick('file', '', ctx.home)
+      if (!path) return
+      const { unpack } = await import('./preferences')
+      const prefs = unpack(await api('importPrefs', { path }), p)
+      if (
+        !(await ask(
+          '应用此配置？',
+          null,
+          '会替换本机设置、可执行工具路径和 AI 接口。请仅导入可信的备份。原设置保存在 config/studio.before-import.json。',
+        ))
+      )
+        return
+      await api('save', {
+        path: ctx.home + '/config/studio.before-import.json',
+        text: JSON.stringify(p, null, 2),
+      })
+      Object.assign(p, prefs)
+      detect()
+      await persist()
+      theme()
+      compilers()
+      sets.forEach((g) => g.view?.configure())
+      settings('layout')
+      toast('已导入设置，新终端使用导入的配置')
     }
   }
   bindThemes(el)
@@ -1110,7 +1203,15 @@ function clickableFiles(node) {
     b.oncontextmenu = (e) => {
       e.preventDefault()
       popup(
-        ['open', 'move', 'rename', 'deleteFile', 'copyPath', 'reveal', ...(proj?.units.includes(path) ? ['remove'] : [])],
+        [
+          'open',
+          'move',
+          'rename',
+          'deleteFile',
+          'copyPath',
+          'reveal',
+          ...(proj?.units.includes(path) ? ['remove'] : []),
+        ],
         e.clientX,
         e.clientY,
         { path },
@@ -1149,7 +1250,7 @@ async function listFolder(parent, path, level = 0) {
     }
     b.oncontextmenu = (e) => {
       e.preventDefault()
-      popup(['new','mkdir', 'copyPath', 'reveal'], e.clientX, e.clientY, { folder: path, path })
+      popup(['new', 'mkdir', 'copyPath', 'reveal'], e.clientX, e.clientY, { folder: path, path })
     }
   })
 }
@@ -1185,20 +1286,27 @@ async function renderSide(which = side) {
         }),
     )
     clickableFiles(body)
-    body.oncontextmenu=e=>{
-      if(e.target.closest('[data-file],[data-dir]'))return
-      const item=e.target.closest('[data-doc]')
-      const path=all().find(d=>d.id===Number(item?.dataset.doc))?.path
-      if(path)popup(['move','rename','deleteFile','copyPath','reveal'],e.clientX,e.clientY,{path})
-      else if(root)popup(['new','mkdir','copyPath','reveal'],e.clientX,e.clientY,{folder:root,path:root})
+    body.oncontextmenu = (e) => {
+      if (e.target.closest('[data-file],[data-dir]')) return
+      const item = e.target.closest('[data-doc]')
+      const path = all().find((d) => d.id === Number(item?.dataset.doc))?.path
+      if (path) popup(['move', 'rename', 'deleteFile', 'copyPath', 'reveal'], e.clientX, e.clientY, { path })
+      else if (root)
+        popup(['new', 'mkdir', 'copyPath', 'reveal'], e.clientX, e.clientY, { folder: root, path: root })
     }
-    if (root){
-      if(workspace?.file){
-       const project=document.createElement('div');project.className='workspaceInfo'
-       project.innerHTML=`<select title="当前构建项目">${opt(workspace.projects,workspace.file)}</select>${workspace.solution?`<select title="解决方案配置">${opt(workspace.solution.configs,workspace.config)}</select>${workspace.solution.projects.map(x=>fileRow(root+'/'+x.file,0,x.title)).join('')}`:''}${workspace.requirements?btn('dependencies',true,'soft'):''}`
-       $('select',project).onchange=e=>openFolder(root,e.target.value)
-       if(workspace.solution)$$('select',project)[1].onchange=e=>{workspace.config=e.target.value;workspace.target=null}
-       clickableFiles(project);body.prepend(project)
+    if (root) {
+      if (workspace?.file) {
+        const project = document.createElement('div')
+        project.className = 'workspaceInfo'
+        project.innerHTML = `<select title="当前构建项目">${opt(workspace.projects, workspace.file)}</select>${workspace.solution ? `<select title="解决方案配置">${opt(workspace.solution.configs, workspace.config)}</select>${workspace.solution.projects.map((x) => fileRow(root + '/' + x.file, 0, x.title)).join('')}` : ''}${workspace.requirements ? btn('dependencies', true, 'soft') : ''}`
+        $('select', project).onchange = (e) => openFolder(root, e.target.value)
+        if (workspace.solution)
+          $$('select', project)[1].onchange = (e) => {
+            workspace.config = e.target.value
+            workspace.target = null
+          }
+        clickableFiles(project)
+        body.prepend(project)
       }
       await listFolder($('#folderTree', body), root)
     }
@@ -1418,13 +1526,13 @@ async function gitPanel(body) {
   }
   let [head, ...rows] = status.trimEnd().split(/\r?\n/)
   if (!body.isConnected) return
-  const remotes=(await git('remote')).trim().split(/\r?\n/).filter(Boolean)
+  const remotes = (await git('remote')).trim().split(/\r?\n/).filter(Boolean)
   const repo = (await git('rev-parse', '--show-toplevel')).trim().replaceAll('\\', '/')
   if (!body.isConnected) return
   $('#branch').textContent = head.slice(3).split('...')[0]
   body.innerHTML = `<button class="gitBranch" data-act="checkout" title="签出分支">${ic('GitBranch', 18)}${esc($('#branch').textContent)}${ic('ChevronDown')}</button>
- <div class="gitTools">${['gitFetch','gitPull','branchNew','remoteAdd'].map(id=>btn(id,true)).join('')}</div>
- ${remotes.length?`<details><summary>远程仓库 · ${remotes.length}</summary>${remotes.map(name=>`<div class="treeRow">${ic('Globe',15)}${esc(name)}</div>`).join('')}</details>`:''}
+ <div class="gitTools">${['gitFetch', 'gitPull', 'branchNew', 'remoteAdd'].map((id) => btn(id, true)).join('')}</div>
+ ${remotes.length ? `<details><summary>远程仓库 · ${remotes.length}</summary>${remotes.map((name) => `<div class="treeRow">${ic('Globe', 15)}${esc(name)}</div>`).join('')}</details>` : ''}
  <input id="message" placeholder="提交说明"><button class="primary" data-act="commit">${ic('Check')}提交已暂存更改</button>
  <details open><summary>文件变更 · ${rows.length}</summary><div id="status"></div></details><details open><summary>提交历史</summary><div id="history"></div></details>`
   for (let row of rows) {
@@ -1531,22 +1639,32 @@ async function tools() {
     }
     let db = (await import('./catalog.json')).default
     const meta = {
-      GCC: ['CodeXml', 'WinLibs GCC', 'C / C++ 编译与 GDB 调试，适合使用 GNU 扩展的工程。', '#629dff'],
-      LLVM: ['Layers', 'LLVM-MinGW', 'Clang 工具链，使用 UCRT 与 libc++。', '#be95ff'],
-      CMake: ['Boxes', 'CMake', '配置、生成并构建跨平台 C++ 工程。', '#27b7c9'],
-      Git: ['GitBranch', 'Git for Windows', '提交、分支与版本管理。下载后手动安装。', '#f68867'],
-      Qt: ['AppWindow', 'Qt SDK', '通过 Qt 官方安装器选择 Qt 版本与组件。', '#55c984'],
-      Node:['FileCode2','Node.js','自带 npm 的 JavaScript 运行环境。解压后可在设置中选择 node.exe。','#65bd7c'],
-      Vue:['Layers','Vue.js','Vue 浏览器全局版。将下载的脚本复制到网页项目后通过 script 引入。','#43b88d'],
-      Docker:['Boxes','Docker Desktop','管理容器与镜像。下载后手动安装，需启用 Windows 虚拟化支持。','#3893ff'],
-      Python: ['Braces', 'Python', 'Python 解释器与包管理器。下载后手动安装。', '#e5bc51'],
+      GCC: ['gcc', 'WinLibs GCC', 'C / C++ 编译与 GDB 调试，适合使用 GNU 扩展的工程。', '#629dff'],
+      LLVM: ['llvm', 'LLVM-MinGW', 'Clang 工具链，使用 UCRT 与 libc++。', '#be95ff'],
+      CMake: ['cmake', 'CMake', '配置、生成并构建跨平台 C++ 工程。', '#27b7c9'],
+      Git: ['git', 'Git for Windows', '提交、分支与版本管理。下载后手动安装。', '#f68867'],
+      Qt: ['qt', 'Qt SDK', '通过 Qt 官方安装器选择 Qt 版本与组件。', '#55c984'],
+      Node: [
+        'nodejs',
+        'Node.js',
+        '自带 npm 的 JavaScript 运行环境。解压后可在设置中选择 node.exe。',
+        '#65bd7c',
+      ],
+      Vue: ['vuejs', 'Vue.js', 'Vue 浏览器全局版。将下载的脚本复制到网页项目后通过 script 引入。', '#43b88d'],
+      Docker: [
+        'docker',
+        'Docker Desktop',
+        '管理容器与镜像。下载后手动安装，需启用 Windows 虚拟化支持。',
+        '#3893ff',
+      ],
+      Python: ['python', 'Python', 'Python 解释器与包管理器。下载后手动安装。', '#e5bc51'],
     }
     node.innerHTML = `<div class="toolPage scroller"><div class="toolHeader"><div><h1>工具中心</h1><p>为 Windows x64 配置开发环境。压缩包校验后自动解压，安装程序需要手动启动。</p></div><button class="soft" data-act="settings">${ic('Settings2')} 环境设置</button></div><div class="toolsGrid">${Object.entries(
       meta,
     )
       .map(
         ([key, [icon, title, hint, c]]) =>
-          `<div class="toolCard" data-tool="${key}" style="--brand:${c}"><div class="row"><span class="toolLogo">${ic(icon, 26)}</span><div><h3>${title}</h3><small>${new URL(db[key][0].url).host}</small></div></div><p>${hint}</p><select>${db[key].map((v, i) => `<option value="${i}">${esc(v.label)}  ${v.mb ? ' · ' + v.mb + ' MB' : ''}</option>`).join('')}</select><button class="soft download">${ic('CloudDownload')}${key==='Vue'?'从 jsDelivr 下载':'从官方源下载'}</button><small class="downloadInfo"></small></div>`,
+          `<div class="toolCard" data-tool="${key}" style="--brand:${c}"><div class="row"><span class="toolLogo"><img src="/tool-icons/${icon}.svg" width="36" height="36" alt=""></span><div><h3>${title}</h3><small>${new URL(db[key][0].url).host}</small></div></div><p>${hint}</p><select>${db[key].map((v, i) => `<option value="${i}">${esc(v.label)}  ${v.mb ? ' · ' + v.mb + ' MB' : ''}</option>`).join('')}</select><button class="soft download">${ic('CloudDownload')}${key === 'Vue' ? '从 jsDelivr 下载' : '从官方源下载'}</button><small class="downloadInfo"></small></div>`,
       )
       .join('')}</div>
   <h3>${ic('HardDrive')} 已发现的开发工具</h3><div class="installed">${ctx.tools.map((path) => `<div>${ic('CheckCircle2', 16, 'success')}${esc(path)}</div>`).join('') || '尚未检测到工具'}</div></div>`
@@ -1594,7 +1712,7 @@ async function tools() {
         try {
           let r = await api('download', v)
           ctx.tools = r.tools
-          if(card.dataset.tool==='Node'&&p.node==='node')p.node=r.path+'/node.exe'
+          if (card.dataset.tool === 'Node' && p.node === 'node') p.node = r.path + '/node.exe'
           detect()
           persist()
           compilers()
@@ -1896,7 +2014,10 @@ function props() {
   }
 }
 async function luogu() {
-  let pid='',page=1,keyword='',version=0
+  let pid = '',
+    page = 1,
+    keyword = '',
+    version = 0
   await special('洛谷', 'GraduationCap', async (node) => {
     node.innerHTML = `<div class="problembar"><button id="problemList">${ic('BookOpen')}题库</button><input id="pid" placeholder="题号或关键词"><button class="primary" id="fetch">${ic('Download', 16)}搜索</button><div class="grow"></div><button id="site">${ic('Globe')}原题</button><button id="discuss">${ic('GitPullRequest')}社区</button><button id="submit">${ic('ClipboardPaste')}复制并提交</button></div><div class="problem scroller"><div class="paper"></div></div>`
     const paper = $('.paper', node),
@@ -1922,32 +2043,58 @@ async function luogu() {
           }),
       )
     }
-    const setMode=detail=>{
-      $('#submit',node).hidden=$('#site',node).hidden=!detail
-      paper.parentElement.scrollTop=0
+    const setMode = (detail) => {
+      $('#submit', node).hidden = $('#site', node).hidden = !detail
+      paper.parentElement.scrollTop = 0
     }
-    const listing=async()=>{
-      const request=++version
+    const listing = async () => {
+      const request = ++version
       setMode(false)
-      pid='';entry.value=keyword
-      paper.innerHTML='<div class="loading">正在加载洛谷题库…</div>'
-      try{
-        const {rows,count,perPage}=await api('problemList',{page,keyword})
-        if(request!==version||!paper.isConnected)return
-        const levels=['暂无评定','入门','普及−','普及 / 提高−','普及+ / 提高','提高+ / 省选−','省选 / NOI−','NOI / NOI+ / CTSC']
-        const total=Math.max(1,Math.ceil(count/(perPage||50)))
-        paper.innerHTML=`<div class="catalogHead"><h1>洛谷题库</h1><small>${esc(count)} 题</small><div class="grow"></div><button id="prevPage" ${page<=1?'disabled':''} aria-label="上一页">${ic('ChevronLeft')}</button>${page} / ${total}<button id="nextPage" ${page>=total?'disabled':''} aria-label="下一页">${ic('ChevronRight')}</button></div>
-        <div class="problemItem"><span>题号</span><span>题目</span><span>难度</span><span>通过率</span></div>${rows.map(item=>`<button class="problemItem" data-pid="${esc(item.pid)}"><b>${esc(item.pid)}</b><span>${esc(item.name)}</span><span>${esc(levels[item.difficulty]||'—')}</span><span>${item.submitted?(item.accepted*100/item.submitted).toFixed(1)+'%':'—'}</span></button>`).join('')||'<p>没有匹配的题目，请更换关键词。</p>'}`
-        $('#prevPage',paper).onclick=()=>{page--;listing()}
-        $('#nextPage',paper).onclick=()=>{page++;listing()}
-        for(const b of $$('[data-pid]',paper))b.onclick=()=>{entry.value=b.dataset.pid;fetch()}
-      }catch(e){if(request===version)paper.textContent='题库加载失败，请点击题库重试。 '+String(e)}
+      pid = ''
+      entry.value = keyword
+      paper.innerHTML = '<div class="loading">正在加载洛谷题库…</div>'
+      try {
+        const { rows, count, perPage } = await api('problemList', { page, keyword })
+        if (request !== version || !paper.isConnected) return
+        const levels = [
+          '暂无评定',
+          '入门',
+          '普及−',
+          '普及 / 提高−',
+          '普及+ / 提高',
+          '提高+ / 省选−',
+          '省选 / NOI−',
+          'NOI / NOI+ / CTSC',
+        ]
+        const total = Math.max(1, Math.ceil(count / (perPage || 50)))
+        paper.innerHTML = `<div class="catalogHead"><h1>洛谷题库</h1><small>${esc(count)} 题</small><div class="grow"></div><button id="prevPage" ${page <= 1 ? 'disabled' : ''} aria-label="上一页">${ic('ChevronLeft')}</button>${page} / ${total}<button id="nextPage" ${page >= total ? 'disabled' : ''} aria-label="下一页">${ic('ChevronRight')}</button></div>
+        <div class="problemItem"><span>题号</span><span>题目</span><span>难度</span><span>通过率</span></div>${rows.map((item) => `<button class="problemItem" data-pid="${esc(item.pid)}"><b>${esc(item.pid)}</b><span>${esc(item.name)}</span><span>${esc(levels[item.difficulty] || '—')}</span><span>${item.submitted ? ((item.accepted * 100) / item.submitted).toFixed(1) + '%' : '—'}</span></button>`).join('') || '<p>没有匹配的题目，请更换关键词。</p>'}`
+        $('#prevPage', paper).onclick = () => {
+          page--
+          listing()
+        }
+        $('#nextPage', paper).onclick = () => {
+          page++
+          listing()
+        }
+        for (const b of $$('[data-pid]', paper))
+          b.onclick = () => {
+            entry.value = b.dataset.pid
+            fetch()
+          }
+      } catch (e) {
+        if (request === version) paper.textContent = '题库加载失败，请点击题库重试。 ' + String(e)
+      }
     }
-    $('#problemList',node).onclick=listing
+    $('#problemList', node).onclick = listing
     const fetch = async () => {
-      const query=entry.value.trim()
-      if(!/^[a-z]+\d+[\w]*$/i.test(query)){keyword=query;page=1;return listing()}
-      const request=++version
+      const query = entry.value.trim()
+      if (!/^[a-z]+\d+[\w]*$/i.test(query)) {
+        keyword = query
+        page = 1
+        return listing()
+      }
+      const request = ++version
       setMode(true)
       pid = query.toUpperCase()
       if (!/^[A-Z0-9_]+$/.test(pid)) return toast('请输入题号', true)
@@ -1955,7 +2102,7 @@ async function luogu() {
       try {
         const requested = pid
         const [data, { render }] = await Promise.all([api('luogu', { id: pid }), import('./reader')])
-        if (request!==version||requested !== pid || !paper.isConnected) return
+        if (request !== version || requested !== pid || !paper.isConnected) return
         p.pid = pid
         persist()
         const text = data.content || {}
@@ -1988,7 +2135,7 @@ async function luogu() {
           }
         }
       } catch (e) {
-        if(request===version)paper.textContent = String(e)
+        if (request === version) paper.textContent = String(e)
       }
     }
     $('#fetch', node).onclick = fetch
@@ -2048,66 +2195,97 @@ if (native) {
     let t = terms[q.id]
     if (!t || q.generation !== t.generation) return
     t.running = false
-    if(q.id==='run')$('#serverLink')?.remove()
+    if (q.id === 'run') $('#serverLink')?.remove()
     t.term.writeln(`\r\n\x1b[${q.code ? '31' : '90'}m进程已结束 · 退出码 ${q.code}\x1b[0m`)
   })
 }
-let shellIndex=0,lastShell
-const shells=new Map()
-function shellBar(){
- const bar=$('#terminalTabs')
- bar.hidden=!shells.has(currentPanel)
- bar.innerHTML=[...shells].map(([id,x])=>`<div class="shellTab ${id===currentPanel?'active':''}"><button data-term="${id}">${ic('SquareTerminal',14)} ${esc(base(x.tool))} · ${x.index}</button><button title="关闭终端" data-end="${id}">${ic('X',13)}</button></div>`).join('')+btn('newShell')
- $$('[data-term]',bar).forEach(b=>b.onclick=()=>showPanel(b.dataset.term))
- $$('[data-end]',bar).forEach(b=>b.onclick=async()=>{
-   const id=b.dataset.end,t=terms[id]
-   if(t?.running){
-    if(!await ask('关闭终端？',null,'该标签中的程序将停止。'))return
-    await pty(id,'stop')
-   }
-   t?.resize.disconnect();t?.term.dispose();delete terms[id];shells.delete(id);$('#'+id)?.remove()
-   if(lastShell===id)lastShell=[...shells.keys()].at(-1)
-   if(id===currentPanel){
-    if(lastShell)return showPanel(lastShell)
-    currentPanel='run';$('#bottom').hidden=true
-   }
-   shellBar()
- })
- $('.shellTab.active',bar)?.scrollIntoView({block:'nearest',inline:'nearest'})
+let shellIndex = 0,
+  lastShell
+const shells = new Map()
+function shellBar() {
+  const bar = $('#terminalTabs')
+  bar.hidden = !shells.has(currentPanel)
+  bar.innerHTML =
+    [...shells]
+      .map(
+        ([id, x]) =>
+          `<div class="shellTab ${id === currentPanel ? 'active' : ''}"><button data-term="${id}">${ic('SquareTerminal', 14)} ${esc(base(x.tool))} · ${x.index}</button><button title="关闭终端" data-end="${id}">${ic('X', 13)}</button></div>`,
+      )
+      .join('') + btn('newShell')
+  $$('[data-term]', bar).forEach((b) => (b.onclick = () => showPanel(b.dataset.term)))
+  $$('[data-end]', bar).forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const id = b.dataset.end,
+          t = terms[id]
+        if (t?.running) {
+          if (!(await ask('关闭终端？', null, '该标签中的程序将停止。'))) return
+          await pty(id, 'stop')
+        }
+        t?.resize.disconnect()
+        t?.term.dispose()
+        delete terms[id]
+        shells.delete(id)
+        $('#' + id)?.remove()
+        if (lastShell === id) lastShell = [...shells.keys()].at(-1)
+        if (id === currentPanel) {
+          if (lastShell) return showPanel(lastShell)
+          currentPanel = 'run'
+          $('#bottom').hidden = true
+        }
+        shellBar()
+      }),
+  )
+  $('.shellTab.active', bar)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
-async function showPanel(id){
- if(id==='shell'||id==='newShell'){
-   const cwd=root||ctx.home
-   const profile=terminalPlan(p,cwd)
-   if(profile.external)return api('external',{...profile,cwd,bin:dir(p.compiler)})
-   if(id==='shell'&&lastShell&&shells.get(lastShell).key===JSON.stringify(profile))id=lastShell
-   else{
-    id='shell'+(++shellIndex)
-    shells.set(id,{...profile,key:JSON.stringify(profile),cwd,index:shellIndex})
-    const node=document.createElement('div')
-    node.id=id;node.className='panel console';$('#terminalTabs').after(node)
-   }
- }
- const profile=shells.get(id)
- if(profile)lastShell=id
- $('#bottom').hidden=false;currentPanel=id
- $$('.panel').forEach(e=>e.hidden=e.id!==id)
- $$('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===(profile?'shell':id)))
- shellBar()
- if(id==='run'||profile){
-  if(!terms[id]){
-   const {create}=await import('./console')
-   if(!$('#'+id))return
-   terms[id]??=create($('#'+id),p,data=>sendTerm(id,data),size=>{if(native&&terms[id]?.running)pty(id,'resize',size)})
+async function showPanel(id) {
+  if (id === 'shell' || id === 'newShell') {
+    const cwd = root || ctx.home
+    const profile = terminalPlan(p, cwd)
+    if (profile.external) return api('external', { ...profile, cwd, bin: dir(p.compiler) })
+    if (id === 'shell' && lastShell && shells.get(lastShell).key === JSON.stringify(profile)) id = lastShell
+    else {
+      id = 'shell' + ++shellIndex
+      shells.set(id, { ...profile, key: JSON.stringify(profile), cwd, index: shellIndex })
+      const node = document.createElement('div')
+      node.id = id
+      node.className = 'panel console'
+      $('#terminalTabs').after(node)
+    }
   }
-  const t=terms[id]
-  if(currentPanel===id){t.fit.fit();t.term.focus()}
-  if(profile&&!t.running&&native)await launch(id,profile.tool,profile.args,profile.cwd)
-  return t
- }
+  const profile = shells.get(id)
+  if (profile) lastShell = id
+  $('#bottom').hidden = false
+  currentPanel = id
+  $$('.panel').forEach((e) => (e.hidden = e.id !== id))
+  $$('[data-panel]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.panel === (profile ? 'shell' : id)),
+  )
+  shellBar()
+  if (id === 'run' || profile) {
+    if (!terms[id]) {
+      const { create } = await import('./console')
+      if (!$('#' + id)) return
+      terms[id] ??= create(
+        $('#' + id),
+        p,
+        (data) => sendTerm(id, data),
+        (size) => {
+          if (native && terms[id]?.running) pty(id, 'resize', size)
+        },
+      )
+    }
+    const t = terms[id]
+    if (currentPanel === id) {
+      t.fit.fit()
+      t.term.focus()
+    }
+    if (profile && !t.running && native) await launch(id, profile.tool, profile.args, profile.cwd)
+    return t
+  }
 }
 async function launch(id, tool, args, cwd, debug = false) {
-  if(id==='run')$('#serverLink')?.remove()
+  if (id === 'run') $('#serverLink')?.remove()
   const t = terms[id]
   t.generation = ++generation
   t.running = true
@@ -2163,13 +2341,13 @@ async function saveAll() {
 async function cmake(configure) {
   if (busy) return toast('正在构建')
   if (!root) return toast('请先打开含 CMakeLists.txt 的工程目录')
-  const cl=isCl(p.compiler)?p.compiler:''
-  const dest = root + '/.superdev/'+(cl?'cmake-msvc':'cmake')
+  const cl = isCl(p.compiler) ? p.compiler : ''
+  const dest = root + '/.superdev/' + (cl ? 'cmake-msvc' : 'cmake')
   const args = configure ? ['-S', root, '-B', dest] : ['--build', dest, '--parallel']
   if (configure && p.compiler) {
     if (navigator.userAgent.includes('Windows') && /g\+\+\.exe$/i.test(p.compiler))
       args.push('-G', 'MinGW Makefiles')
-    if(cl)args.push('-G','NMake Makefiles')
+    if (cl) args.push('-G', 'NMake Makefiles')
     args.push('-DCMAKE_CXX_COMPILER=' + p.compiler)
   }
   if (!(await ask('信任并执行 CMake 工程？', null, root + '\n构建脚本可以执行本机命令。输出目录为 ' + dest)))
@@ -2179,67 +2357,93 @@ async function cmake(configure) {
   try {
     const heading = '❯ cmake ' + args.join(' ') + '\n'
     log(heading)
-    let r = await api('exec',{tool:p.cmake,args,cwd:root,msvc:cl,bin:dir(p.compiler)})
+    let r = await api('exec', { tool: p.cmake, args, cwd: root, msvc: cl, bin: dir(p.compiler) })
     log(heading + r.out + r.error + (r.code ? '\n构建命令失败' : '\n✓ 完成'))
     diagnostics(r.out + r.error)
   } finally {
     busy = false
   }
 }
-async function projectPython(force=false){
- if(!workspace?.requirements)return p.python
- const env=root+'/.superdev/venv',python=env+(navigator.userAgent.includes('Windows')?'/Scripts/python.exe':'/bin/python')
- const ready=await api('exists',{path:python})
- if(!force&&workspace.pythonTool)return workspace.pythonTool
- const answer=await ask('Python 项目依赖',null,'发现 '+workspace.requirements+'。将通过 pip 在 .superdev/venv 内安装依赖，安装包可能执行代码。请仅安装受信任的项目。',[['install','安装依赖'],['skip',ready?'使用已有环境':'仅运行'],['cancel','取消']])
- if(!answer)return
- if(answer==='skip')return workspace.pythonTool=ready?python:p.python
- const steps=ready?[]:[[p.python,['-m','venv',env]]]
- steps.push([python,['-m','pip','install','-r',workspace.requirements]])
- let output=''
- for(const [tool,args] of steps){
-  output+='❯ '+base(tool)+' '+args.join(' ')+'\n';log(output)
-  const r=await exec(tool,args,root)
-  output+=r.out+r.error;log(output)
-  if(r.code)throw Error('依赖安装失败，请查看输出')
- }
- return workspace.pythonTool=python
+async function projectPython(force = false) {
+  if (!workspace?.requirements) return p.python
+  const env = root + '/.superdev/venv',
+    python = env + (navigator.userAgent.includes('Windows') ? '/Scripts/python.exe' : '/bin/python')
+  const ready = await api('exists', { path: python })
+  if (!force && workspace.pythonTool) return workspace.pythonTool
+  const answer = await ask(
+    'Python 项目依赖',
+    null,
+    '发现 ' +
+      workspace.requirements +
+      '。将通过 pip 在 .superdev/venv 内安装依赖，安装包可能执行代码。请仅安装受信任的项目。',
+    [
+      ['install', '安装依赖'],
+      ['skip', ready ? '使用已有环境' : '仅运行'],
+      ['cancel', '取消'],
+    ],
+  )
+  if (!answer) return
+  if (answer === 'skip') return (workspace.pythonTool = ready ? python : p.python)
+  const steps = ready ? [] : [[p.python, ['-m', 'venv', env]]]
+  steps.push([python, ['-m', 'pip', 'install', '-r', workspace.requirements]])
+  let output = ''
+  for (const [tool, args] of steps) {
+    output += '❯ ' + base(tool) + ' ' + args.join(' ') + '\n'
+    log(output)
+    const r = await exec(tool, args, root)
+    output += r.out + r.error
+    log(output)
+    if (r.code) throw Error('依赖安装失败，请查看输出')
+  }
+  return (workspace.pythonTool = python)
 }
-async function serve(d){
- if(d&&(!d.path||d.dirty)&&!await save(d))return
- const cwd=workspace?.kind==='web'&&(!d||d.path?.startsWith(root+'/'))?root:dir(d?.path)
- const page=d&&/\.html?$/i.test(d.name)?d.path.slice(cwd.length+1):workspace?.html
- if(!page)return toast('请先打开 HTML 文件')
- for(const f of all())if(f.dirty&&f.path?.startsWith(cwd+'/')&&!await save(f))return
- if(terms.run?.running)await pty('run','stop')
- const port=String(await api('port'))
- const url='http://127.0.0.1:'+port+'/'+page.split('/').map(encodeURIComponent).join('/')
- await showPanel('run')
- await launch('run',p.python,['-I','-u','-m','http.server',port,'--bind','127.0.0.1'],cwd)
- terms.run.term.writeln('\r\n\x1b[96m'+url+'\x1b[0m')
- const link=document.createElement('button');link.id='serverLink';link.textContent='打开网页 ↗';link.title=url
- link.onclick=()=>api('localWeb',{url})
- $('#clear').before(link)
+async function serve(d) {
+  if (d && (!d.path || d.dirty) && !(await save(d))) return
+  const cwd = workspace?.kind === 'web' && (!d || d.path?.startsWith(root + '/')) ? root : dir(d?.path)
+  const page = d && /\.html?$/i.test(d.name) ? d.path.slice(cwd.length + 1) : workspace?.html
+  if (!page) return toast('请先打开 HTML 文件')
+  for (const f of all()) if (f.dirty && f.path?.startsWith(cwd + '/') && !(await save(f))) return
+  if (terms.run?.running) await pty('run', 'stop')
+  const port = String(await api('port'))
+  const url = 'http://127.0.0.1:' + port + '/' + page.split('/').map(encodeURIComponent).join('/')
+  await showPanel('run')
+  await launch('run', p.python, ['-I', '-u', '-m', 'http.server', port, '--bind', '127.0.0.1'], cwd)
+  terms.run.term.writeln('\r\n\x1b[96m' + url + '\x1b[0m')
+  const link = document.createElement('button')
+  link.id = 'serverLink'
+  link.textContent = '打开网页 ↗'
+  link.title = url
+  link.onclick = () => api('localWeb', { url })
+  $('#clear').before(link)
 }
 async function build(mode) {
   if (busy) return toast('正在构建')
   let d = active()
-  if (d?.special || !d) d = all().find((x) => !x.special&&(!workspace?.file||x.path?.startsWith(root+'/')))
-  if(!d&&!proj&&!workspace?.file)return toast('请先打开代码文件')
-  const kind=runKind(workspace,d)
-  if(kind==='markdown')return preview(d)
-  if(kind==='web')return serve(d)
-  if(kind==='python'&&ext(d?.name)!=='py'){
-    if(!workspace?.python)return projectPython(true)
-    await open(root+'/'+workspace.python);d=active()
+  if (d?.special || !d)
+    d = all().find((x) => !x.special && (!workspace?.file || x.path?.startsWith(root + '/')))
+  if (!d && !proj && !workspace?.file) return toast('请先打开代码文件')
+  const kind = runKind(workspace, d)
+  if (kind === 'markdown') return preview(d)
+  if (kind === 'web') return serve(d)
+  if (kind === 'python' && ext(d?.name) !== 'py') {
+    if (!workspace?.python) return projectPython(true)
+    await open(root + '/' + workspace.python)
+    d = active()
   }
-  const suffix=ext(d?.name),script=kind==='python'||kind==='js'
-  const projectBuild=['cmake','make','sln'].includes(kind)
-  if(projectBuild||proj&&!script){
-    for(const file of all())if(file.dirty&&(proj?.units.includes(file.path)||projectBuild&&file.path?.startsWith(root+'/'))&&!await save(file))return
-  }else if(d&&(d.dirty||!d.path)&&!await save(d))return
-  const cwd=projectBuild?root:script?dir(d.path):proj?.root||dir(d.path)
-  if(!script&&!projectBuild&&!p.compiler)return setup(1)
+  const suffix = ext(d?.name),
+    script = kind === 'python' || kind === 'js'
+  const projectBuild = ['cmake', 'make', 'sln'].includes(kind)
+  if (projectBuild || (proj && !script)) {
+    for (const file of all())
+      if (
+        file.dirty &&
+        (proj?.units.includes(file.path) || (projectBuild && file.path?.startsWith(root + '/'))) &&
+        !(await save(file))
+      )
+        return
+  } else if (d && (d.dirty || !d.path) && !(await save(d))) return
+  const cwd = projectBuild ? root : script ? dir(d.path) : proj?.root || dir(d.path)
+  if (!script && !projectBuild && !p.compiler) return setup(1)
   if (terms.run?.running) await pty('run', 'stop')
   busy = true
   aborted = false
@@ -2249,13 +2453,28 @@ async function build(mode) {
     let tool,
       args = [],
       messages = ''
-    if(projectBuild){
-      if(mode==='debug'&&(kind==='sln'||kind==='cmake'&&isCl(p.compiler)))throw Error('MSVC 调试请使用 Visual Studio')
-      tool=await buildProject({ws:workspace,root,mode,p,api,exec,ask,log,diagnostics,read,pick,choice,aborted:()=>aborted})
-      if(!tool||aborted)return
-    }else if (script) {
-      tool = suffix === 'py' ? (d.path.startsWith(root+'/')?await projectPython():p.python) : p.node
-      if(!tool)return
+    if (projectBuild) {
+      if (mode === 'debug' && (kind === 'sln' || (kind === 'cmake' && isCl(p.compiler))))
+        throw Error('MSVC 调试请使用 Visual Studio')
+      tool = await buildProject({
+        ws: workspace,
+        root,
+        mode,
+        p,
+        api,
+        exec,
+        ask,
+        log,
+        diagnostics,
+        read,
+        pick,
+        choice,
+        aborted: () => aborted,
+      })
+      if (!tool || aborted) return
+    } else if (script) {
+      tool = suffix === 'py' ? (d.path.startsWith(root + '/') ? await projectPython() : p.python) : p.node
+      if (!tool) return
       args = suffix === 'py' ? ['-u', d.path] : [d.path]
       if (mode === 'build') {
         args = suffix === 'py' ? ['-m', 'py_compile', d.path] : ['--check', d.path]
@@ -2263,17 +2482,22 @@ async function build(mode) {
         log(r.out + r.error + (r.code ? '' : '语法检查通过'))
         return
       }
-    } else if(isCl(p.compiler)){
-      if(proj)throw Error('Dev-C++ 项目需要 GCC 或 Clang。MSVC 支持独立源文件、CMake 和解决方案。')
-      if(mode==='debug')throw Error('MSVC 调试请使用 Visual Studio')
-      tool=d.path.replace(/\.[^.]+$/,'')+'.exe'
-      if(!/\.(cpp|cc|cxx|c)$/i.test(d.path))throw Error('请选择 C/C++ 源文件')
-      if(mode!=='run'){
+    } else if (isCl(p.compiler)) {
+      if (proj) throw Error('Dev-C++ 项目需要 GCC 或 Clang。MSVC 支持独立源文件、CMake 和解决方案。')
+      if (mode === 'debug') throw Error('MSVC 调试请使用 Visual Studio')
+      tool = d.path.replace(/\.[^.]+$/, '') + '.exe'
+      if (!/\.(cpp|cc|cxx|c)$/i.test(d.path)) throw Error('请选择 C/C++ 源文件')
+      if (mode !== 'run') {
         log('正在使用 MSVC 编译…')
-        const result=await api('exec',{tool:p.compiler,args:msvcArgs(d.path,tool,p),msvc:p.compiler,cwd})
-        log(result.out+result.error)
-        if(result.code)throw Error('MSVC 编译失败，请检查 C++ 工具集与 Windows SDK')
-        if(mode==='build'||aborted)return
+        const result = await api('exec', {
+          tool: p.compiler,
+          args: msvcArgs(d.path, tool, p),
+          msvc: p.compiler,
+          cwd,
+        })
+        log(result.out + result.error)
+        if (result.code) throw Error('MSVC 编译失败，请检查 C++ 工具集与 Windows SDK')
+        if (mode === 'build' || aborted) return
       }
     } else {
       const target = proj?.file || d.path
@@ -2355,18 +2579,28 @@ async function build(mode) {
   }
 }
 async function preview(d = active()) {
-  if(!d||!['md','markdown','html','htm'].includes(ext(d.name)))return toast('请打开 Markdown 或 HTML 文件')
- const markdown=['md','markdown'].includes(ext(d.name))
+  if (!d || !['md', 'markdown', 'html', 'htm'].includes(ext(d.name)))
+    return toast('请打开 Markdown 或 HTML 文件')
+  const markdown = ['md', 'markdown'].includes(ext(d.name))
   let i = sets.findIndex((g) => g.docs.includes(d)),
     to = 1 - i
   let found = all().find((x) => x.preview === d.id)
   const render = async (node) => {
     node.innerHTML = `<div class="crumb">${ic('Globe')} ${esc(d.name)}<div class="grow"></div>实时预览<button title="刷新预览">${ic('RefreshCw')}</button></div><iframe sandbox="" referrerpolicy="no-referrer" title="预览"></iframe>`
     const frame = $('iframe', node)
-    const page=document.createElement('article')
-    if(markdown){page.className='paper markdown scroller';frame.replaceWith(page)}
+    const page = document.createElement('article')
+    if (markdown) {
+      page.className = 'paper markdown scroller'
+      frame.replaceWith(page)
+    }
     const refresh = async () => {
-      if(markdown){const {render}=await import('./reader');const {highlightFences}=await code();page.replaceChildren();render(page,d.text,highlightFences);return}
+      if (markdown) {
+        const { render } = await import('./reader')
+        const { highlightFences } = await code()
+        page.replaceChildren()
+        render(page, d.text, highlightFences)
+        return
+      }
       let html = d.text
       if (d.path) {
         for (let [full, url] of html.matchAll(/<link\b[^>]*href=["']([^"']+\.css)["'][^>]*>/gi)) {
@@ -2487,7 +2721,7 @@ async function dispatch(id, info = {}) {
         `<div class="pad"><div class="languages">${Object.keys(p.templates)
           .map(
             (x) =>
-              `<button class="soft ${x === lang ? 'active' : ''}" data-new="${x}">${fileIcon('x.' + x)}${{ md:'Markdown',cpp: 'C++', c: 'C', py: 'Python', js: 'JavaScript', css: 'CSS', html: 'HTML' }[x]}</button>`,
+              `<button class="soft ${x === lang ? 'active' : ''}" data-new="${x}">${fileIcon('x.' + x)}${{ md: 'Markdown', cpp: 'C++', c: 'C', py: 'Python', js: 'JavaScript', css: 'CSS', html: 'HTML' }[x]}</button>`,
           )
           .join(
             '',
@@ -2514,8 +2748,8 @@ async function dispatch(id, info = {}) {
     case 'open':
       return open(info.path || (await pick()))
     case 'folder': {
-      const path=info.path||await pick('folder')
-      if(path)return openFolder(path)
+      const path = info.path || (await pick('folder'))
+      if (path) return openFolder(path)
       break
     }
     case 'save':
@@ -2568,7 +2802,8 @@ async function dispatch(id, info = {}) {
       return setup()
     case 'tools':
       return tools()
-    case 'issues':return api('helpLink',{key:'issues'})
+    case 'issues':
+      return api('helpLink', { key: 'issues' })
     case 'about':
     case 'updates':
       return (await import('./help')).help(id, { dialog, api, version, actions })
@@ -2596,13 +2831,15 @@ async function dispatch(id, info = {}) {
       return luogu()
     case 'refresh':
       return renderSide()
-    case 'newShell':case 'shell':
+    case 'newShell':
+    case 'shell':
       return showPanel(id)
     case 'stop':
       aborted = true
       if (native) await pty(shells.has(currentPanel) ? currentPanel : 'run', 'stop')
       break
-    case 'dependencies':return projectPython(true)
+    case 'dependencies':
+      return projectPython(true)
     case 'project':
       return newProject()
     case 'props':
@@ -2616,32 +2853,47 @@ async function dispatch(id, info = {}) {
     case 'remove':
       return updateProject({ '-file': path })
     case 'unload':
-      proj = null;workspace=null
+      proj = null
+      workspace = null
       renderSide('explorer')
       footer()
       break
-    case 'mkdir':{
-      const folder=info.folder||root
-      if(!folder)return toast('请先打开文件夹')
-      const name=(await ask('新建文件夹','新建文件夹',folder))?.trim()
-      if(!name)return
-      if(/[\\/:*?"<>|]/.test(name)||/^\.+$/.test(name))return toast('文件夹名称无效',true)
-      await api('mkdir',{path:folder+'/'+name})
+    case 'mkdir': {
+      const folder = info.folder || root
+      if (!folder) return toast('请先打开文件夹')
+      const name = (await ask('新建文件夹', '新建文件夹', folder))?.trim()
+      if (!name) return
+      if (/[\\/:*?"<>|]/.test(name) || /^\.+$/.test(name)) return toast('文件夹名称无效', true)
+      await api('mkdir', { path: folder + '/' + name })
       opened.add(folder)
       await renderSide('explorer')
-      $('#folderTree').parentElement.open=true
+      $('#folderTree').parentElement.open = true
       return
     }
-    case 'deleteFile':{
-      if(!path)return
-      const file=all().find(f=>f.path===path)
-      if(file?.dirty)return toast('请先保存或关闭未保存的文件',true)
-      if(!await ask('删除文件？',null,path+'\n文件将备份到 config/deleted。'+(proj?.units.includes(path)?'同时从项目移除。':''),[['yes','删除'],['cancel','取消']]))return
-      const backup=await api('deleteFile',{path})
-      if(file)await closeDoc(file)
-      if(proj?.units.includes(path))await updateProject({'-file':path})
-      p.recent=p.recent.filter(x=>x!==path);persist()
-      renderSide();toast('已备份到 '+backup);return
+    case 'deleteFile': {
+      if (!path) return
+      const file = all().find((f) => f.path === path)
+      if (file?.dirty) return toast('请先保存或关闭未保存的文件', true)
+      if (
+        !(await ask(
+          '删除文件？',
+          null,
+          path + '\n文件将备份到 config/deleted。' + (proj?.units.includes(path) ? '同时从项目移除。' : ''),
+          [
+            ['yes', '删除'],
+            ['cancel', '取消'],
+          ],
+        ))
+      )
+        return
+      const backup = await api('deleteFile', { path })
+      if (file) await closeDoc(file)
+      if (proj?.units.includes(path)) await updateProject({ '-file': path })
+      p.recent = p.recent.filter((x) => x !== path)
+      persist()
+      renderSide()
+      toast('已备份到 ' + backup)
+      return
     }
     case 'rename': {
       if (proj?.units.includes(path)) return toast('项目文件请先从项目中移除再重命名')
@@ -2662,28 +2914,43 @@ async function dispatch(id, info = {}) {
       return api('reveal', { path: info.folder || dir(path) || root })
     case 'copyPath':
       return navigator.clipboard.writeText(path || root)
-    case 'gitFetch':case 'gitPull':case 'checkout':case 'branchNew':case 'remoteAdd':{
-     if(!root)return toast('请先打开仓库')
-     const refresh=async()=>{
-      for(const doc of all()){
-       if(!doc.path||doc.dirty||!doc.path.startsWith(root+'/'))continue
-       if(!await api('exists',{path:doc.path})){
-        if(!doc.dirty)await closeDoc(doc)
-        continue
-       }
-       const data=await read(doc.path)
-       if(doc.dirty||!all().includes(doc))continue
-       const text=data.text.replaceAll('\r\n','\n')
-       if(doc.text===text&&data.crlf===doc.crlf&&data.bom===doc.bom)continue
-       const i=sets.findIndex(g=>g.active===doc)
-       if(i>=0)release(i)
-       Object.assign(doc,data,{text,state:null})
-       if(i>=0)await display(i,doc,false)
+    case 'gitFetch':
+    case 'gitPull':
+    case 'checkout':
+    case 'branchNew':
+    case 'remoteAdd': {
+      if (!root) return toast('请先打开仓库')
+      const refresh = async () => {
+        for (const doc of all()) {
+          if (!doc.path || doc.dirty || !doc.path.startsWith(root + '/')) continue
+          if (!(await api('exists', { path: doc.path }))) {
+            if (!doc.dirty) await closeDoc(doc)
+            continue
+          }
+          const data = await read(doc.path)
+          if (doc.dirty || !all().includes(doc)) continue
+          const text = data.text.replaceAll('\r\n', '\n')
+          if (doc.text === text && data.crlf === doc.crlf && data.bom === doc.bom) continue
+          const i = sets.findIndex((g) => g.active === doc)
+          if (i >= 0) release(i)
+          Object.assign(doc, data, { text, state: null })
+          if (i >= 0) await display(i, doc, false)
+        }
+        tabUI()
       }
-      tabUI()
-     }
-     const {gitAction}=await import('./gitActions')
-     return gitAction(id,{git,ask,dialog,dismiss,dirty:()=>all().some(doc=>doc.dirty&&doc.path?.startsWith(root+'/')),refresh,log,renderSide,root,currentRoot:()=>root})
+      const { gitAction } = await import('./gitActions')
+      return gitAction(id, {
+        git,
+        ask,
+        dialog,
+        dismiss,
+        dirty: () => all().some((doc) => doc.dirty && doc.path?.startsWith(root + '/')),
+        refresh,
+        log,
+        renderSide,
+        root,
+        currentRoot: () => root,
+      })
     }
     case 'init':
       if (!root) return toast('请先打开文件夹')
@@ -2775,7 +3042,11 @@ if (native) {
 }
 await display(0)
 renderSide('explorer')
-for(let path of ctx.args){path=path.replaceAll('\\','/');if(await api('isDir',{path}))await openFolder(path);else await open(path)}
+for (let path of ctx.args) {
+  path = path.replaceAll('\\', '/')
+  if (await api('isDir', { path })) await openFolder(path)
+  else await open(path)
+}
 if (import.meta.env.MODE === 'integration' && native && ctx.home.endsWith('/StudioTest')) {
   const { smoke } = await import('../tests/native')
   await smoke({ api, ctx, p, open, build, terms, sendTerm, renderSide, luogu, dispatch, active, $ })

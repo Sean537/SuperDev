@@ -188,10 +188,13 @@ fn install(app: &tauri::AppHandle, id: &str, url: &str, hash: &str) -> Result<Va
     let dir = home().join("tools");
     fs::create_dir_all(&dir).map_err(err)?;
     let tmp = tempfile::tempdir_in(&dir).map_err(err)?;
-    let name = url.rsplit('/').next().unwrap().replace("%20"," ");
-    let filename=name.as_str();
-    let vue=url=="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js" && !hash.is_empty();
-    if filename.contains(['\\',':']) || (!filename.ends_with(".zip") && !filename.ends_with(".exe") && !vue) {
+    let name = url.rsplit('/').next().unwrap().replace("%20", " ");
+    let filename = name.as_str();
+    let vue = url == "https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"
+        && !hash.is_empty();
+    if filename.contains(['\\', ':'])
+        || (!filename.ends_with(".zip") && !filename.ends_with(".exe") && !vue)
+    {
         return Err("Unsupported download".into());
     }
     let target = tmp.path().join(filename);
@@ -477,10 +480,10 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
             let mut url = tauri::Url::parse("https://www.luogu.com.cn/problem/").map_err(err)?;
             if listing {
                 url.set_path("/problem/list");
-                let page=a["page"].as_u64().unwrap_or(1).clamp(1,100000);
-                url.query_pairs_mut().append_pair("page",&page.to_string());
-                if !s("keyword").is_empty(){
-                    url.query_pairs_mut().append_pair("keyword",s("keyword"));
+                let page = a["page"].as_u64().unwrap_or(1).clamp(1, 100000);
+                url.query_pairs_mut().append_pair("page", &page.to_string());
+                if !s("keyword").is_empty() {
+                    url.query_pairs_mut().append_pair("keyword", s("keyword"));
                 }
             } else {
                 if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
@@ -488,8 +491,10 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
                 }
                 url.set_path(&format!("/problem/{id}"));
             }
-            let page=curl(url.as_str()).output().map_err(err)?;
-            if !page.status.success(){return Err(String::from_utf8_lossy(&page.stderr).into())}
+            let page = curl(url.as_str()).output().map_err(err)?;
+            if !page.status.success() {
+                return Err(String::from_utf8_lossy(&page.stderr).into());
+            }
             let html = String::from_utf8_lossy(&page.stdout);
             let block = html
                 .split("id=\"lentille-context\"")
@@ -499,12 +504,14 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
                 .ok_or("没有找到公开题面")?;
             let raw: Value = serde_json::from_str(block).map_err(err)?;
             if listing {
-              let list=&raw["data"]["problems"];
-              let rows:Vec<_>=list["result"].as_array().ok_or("无法读取题库，请稍后重试")?.iter().map(|p|json!({"pid":p["pid"],"name":p["name"],"difficulty":p["difficulty"],"accepted":p["totalAccepted"],"submitted":p["totalSubmit"]})).collect();
-              Ok(json!({"count":list["count"],"perPage":list["perPage"],"rows":rows}))
-            }else if raw["data"]["problem"].is_object(){
+                let list = &raw["data"]["problems"];
+                let rows:Vec<_>=list["result"].as_array().ok_or("无法读取题库，请稍后重试")?.iter().map(|p|json!({"pid":p["pid"],"name":p["name"],"difficulty":p["difficulty"],"accepted":p["totalAccepted"],"submitted":p["totalSubmit"]})).collect();
+                Ok(json!({"count":list["count"],"perPage":list["perPage"],"rows":rows}))
+            } else if raw["data"]["problem"].is_object() {
                 Ok(raw["data"]["problem"].clone())
-            }else{Err("找不到该题目".into())}
+            } else {
+                Err("找不到该题目".into())
+            }
         }
         "localWeb" => {
             let url = tauri::Url::parse(s("url")).map_err(err)?;
