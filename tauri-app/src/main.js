@@ -77,6 +77,7 @@ function theme() {
   s.setProperty('--font', p.font)
   s.setProperty('--size', p.size + 'px')
   s.setProperty('--line', p.line)
+  document.body.classList.toggle('controlsLeft',p.controls==='左上角')
   document.body.classList.toggle('light', parseInt(palette[0].slice(1, 3), 16) > 155)
   s.setProperty('--side', p.sideWidth + 'px')
   s.setProperty('--bottom', p.bottomHeight + 'px')
@@ -111,12 +112,13 @@ const toolRow = [
   ['shell', 'preview'],
 ]
 $('#app').innerHTML = `<header>
- <div class="menurow"><img src="/mark.svg" width="25"><b>Super Dev</b>
+ <div class="menurow" data-tauri-drag-region><img data-tauri-drag-region src="/mark.svg" width="25"><b data-tauri-drag-region>Super Dev</b>
  ${Object.entries(groups)
    .map(([id, [name]]) => `<button data-menu="${id}">${name}</button>`)
    .join('')}
- <div class="grow"></div><button class="command" data-act="palette">${ic('Search', 15)}<span>搜索命令</span><kbd>Ctrl ⇧ P</kbd></button>
- ${btn('sidebar')}${btn('panel')}${btn('settings')}</div>
+ <div class="grow drag" data-tauri-drag-region></div><button class="command" data-act="palette">${ic('Search', 15)}<span>搜索命令</span><kbd>Ctrl ⇧ P</kbd></button>
+ ${btn('sidebar')}${btn('panel')}${btn('settings')}
+ <div class="windowButtons"><button id="winMin" aria-label="最小化" title="最小化">${ic('Minus',16)}</button><button id="winMax" aria-label="最大化" title="最大化">${ic('Square',13)}</button><button id="winClose" aria-label="关闭窗口" title="关闭窗口">${ic('X',17)}</button></div></div>
  <div class="toolrow">${toolRow.map((group) => `<div class="toolgroup">${group.map((id) => btn(id)).join('')}</div>`).join('')}<div class="grow"></div>
  <select id="compiler" aria-label="编译器"></select><select id="std" aria-label="语言标准">${opt(standards, p.std)}</select>
  <button class="primary mainRun" data-act="go">${ic('Play', 16)}<span>编译运行</span><kbd>F11</kbd></button>${btn('stop')}</div>
@@ -138,6 +140,20 @@ $('#app').innerHTML = `<header>
  <div class="panel" id="run"></div><div class="panel" id="shell"></div><div class="panel" id="problems"></div><div class="panel" id="sample"><div><select id="cases"><option>自定义样例</option></select><button data-act="sample" class="primary">${ic('Play')} 测试</button></div><textarea id="stdin" placeholder="标准输入"></textarea><textarea id="expected" placeholder="预期输出"></textarea><pre id="actual">等待运行</pre></div><pre class="panel" id="log"></pre></div>
  </div></main>
 <footer><button data-act="git">${ic('GitBranch', 15)}<span id="branch">Git</span></button><button data-act="props" id="projectName"></button><div class="grow"></div><span id="position"></span><span id="encoding"></span><span id="language">Super Dev</span><button data-act="tools">${ic('Boxes', 15)} 工具中心</button></footer><div id="toast"></div>`
+if(native){
+ const win=getCurrentWindow()
+ const sync=async()=>{
+  const max=await win.isMaximized(), button=$('#winMax')
+  button.title=max?'还原':'最大化'
+  button.setAttribute('aria-label',button.title)
+  button.innerHTML=ic(max?'Copy':'Square',max?15:13)
+ }
+ $('#winMin').onclick=()=>win.minimize()
+ $('#winMax').onclick=()=>win.toggleMaximize()
+ $('#winClose').onclick=()=>win.close()
+ win.onResized(sync)
+ sync()
+}
 function compilers() {
   $('#compiler').innerHTML = opt(p.compilers, p.compiler, toolName) + `<option value="">配置工具链…</option>`
   $('#compiler').title = p.compiler
@@ -189,6 +205,7 @@ onResize('#splitHandle', (e) => {
   )
 })
 function dismiss() {
+  closePopup()
   settingsView?.destroy()
   settingsView = null
   $('#overlays').replaceChildren()
@@ -241,8 +258,30 @@ function ask(
     entry.select?.()
   })
 }
+let closeTimer
+function closePopup(){
+ clearTimeout(closeTimer)
+ $('#popup')?.remove()
+ $('[data-menu].active')?.classList.remove('active')
+}
+function showMenu(b){
+ if($('.dialog'))return
+ clearTimeout(closeTimer)
+ if(b.classList.contains('active')&&$('#popup'))return
+ const r=b.getBoundingClientRect()
+ popup(groups[b.dataset.menu].slice(1),r.x,r.bottom)
+ b.classList.add('active')
+ $('#popup').onpointerenter=()=>clearTimeout(closeTimer)
+ $('#popup').onpointerleave=scheduleClose
+}
+function scheduleClose(){clearTimeout(closeTimer);closeTimer=setTimeout(closePopup,220)}
+for(const b of $$('[data-menu]')){
+ b.onpointerenter=e=>{if(e.pointerType==='mouse')showMenu(b)}
+ b.onpointerleave=scheduleClose
+}
+window.addEventListener('blur',closePopup)
 function popup(ids, x, y, info = {}) {
-  $('#popup')?.remove()
+  closePopup()
   context = info
   const m = document.createElement('div')
   m.id = 'popup'
@@ -259,24 +298,20 @@ function popup(ids, x, y, info = {}) {
   m.style.top = Math.max(4, Math.min(innerHeight - m.offsetHeight - 6, y)) + 'px'
 }
 document.addEventListener('pointerdown', (e) => {
-  if (!e.target.closest('#popup')) $('#popup')?.remove()
+  if (!e.target.closest('#popup,[data-menu]')) closePopup()
 })
 document.addEventListener('click', (e) => {
   let b = e.target.closest('[data-menu],[data-act],[data-panel]')
   if (!b) return
   let { menu, act, panel } = b.dataset
-  if (menu) {
-    let r = b.getBoundingClientRect()
-    popup(groups[menu].slice(1), r.x, r.bottom + 4)
-    return
-  }
+  if(menu)return showMenu(b)
   if (act === 'debug' && b.classList.contains('nav')) {
     $('aside').hidden = false
     return renderSide('debug')
   }
   if (act) {
     let info = b.closest('#popup') ? context : {}
-    $('#popup')?.remove()
+    closePopup()
     dispatch(act, info)
   }
   if (panel) showPanel(panel)
@@ -285,7 +320,7 @@ document.addEventListener(
   'keydown',
   (e) => {
     if (e.key === 'Escape') {
-      $('#popup')?.remove()
+      closePopup()
       $('[data-dismiss]')?.click()
       return
     }
@@ -885,6 +920,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
   }
   if (page === 'layout')
     fields.innerHTML =
+      field('controls','窗口按钮位置','最小化、最大化和关闭按钮立即移到所选一侧。','select',['右上角','左上角'])+
       field('sideWidth', '侧栏宽度', '也可拖动侧栏边缘调整。', 'number') +
       field('bottomHeight', '面板高度', '终端、样例测试和输出共用。', 'number') +
       `<button class="soft" id="config">${ic('FolderOpen')}打开配置目录</button> ${btn('setup', true, 'soft')}`

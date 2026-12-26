@@ -1691,3 +1691,19 @@ iframe {
 .propBody .inputbox {
   flex: 0 1 65%;
 }
+
+.menurow{padding-right:0}.menurow .drag{align-self:stretch;min-width:35px}
+.windowButtons{display:flex;align-self:stretch;flex:none;margin-left:10px}
+.windowButtons button{width:44px;border-radius:0;transition:background-color .12s}
+.windowButtons #winClose:hover{background:#d73948;color:white}
+.controlsLeft .windowButtons{order:-1;flex-direction:row-reverse;margin:0 10px 0 -10px}
+.menurow [data-menu].active{background:var(--hover);color:var(--accent)}
+#popup{width:max-content;min-width:0;padding:4px;border-radius:8px;max-height:calc(100vh - 48px)}
+#popup button{width:100%;gap:7px;font-size:13px;padding:5px 9px;white-space:nowrap}
+#popup kbd{margin-left:5px;font-size:12px}
+#popup kbd:empty,#popup button:not(:has(kbd:not(:empty))) .grow{display:none}
+#popup button:not(:has(kbd:not(:empty))){justify-content:flex-start}
+.backdrop{top:40px}
+@media(max-width:1200px){.menurow .command{width:auto}.menurow .command span{display:none}.menurow [data-menu]{padding:5px 7px}}
+@media(max-width:1000px){.menurow .command{display:none}.windowButtons button{width:38px}}
+
