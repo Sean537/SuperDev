@@ -20,9 +20,14 @@ function Invoke-SuperDevTest([string]$Mode,[string]$File='sum.cpp'){
 Write-Output $testRoot
 Invoke-SuperDevTest setup
 Invoke-SuperDevTest terminal
+Invoke-SuperDevTest shell
 Invoke-SuperDevTest gui test.dev
 Invoke-SuperDevTest debug
 if(Test-Path 'H:/Qt/Tools/QtCreator/bin/clang/bin/clangd.exe'){Invoke-SuperDevTest language}
+if(Test-Path "C:/Program Files/Git/cmd/git.exe"){
+    $env:Path+=";C:/Program Files/Git/cmd"
+    Invoke-SuperDevTest git
+}
 if($Online){Invoke-SuperDevTest luogu}
 $env:SUPERDEV_TEST_SAMPLE='1'
 Invoke-SuperDevTest sample test.dev

@@ -145,6 +145,27 @@ void Window::smoke(){
     auto test=qEnvironmentVariable("SUPERDEV_VERIFY");
     if(!test.isEmpty()){
         QTimer::singleShot(35000,this,[]{qApp->exit(9);});
+        if(test=="shell"){
+            shell();
+            connect(&shellProcess,&QProcess::started,this,[this]{
+                for(auto ch:QString("echo SuperDevShell\nexit\n")){
+                    QKeyEvent ev(QEvent::KeyPress,ch=='\n'?Qt::Key_Return:ch.unicode(),Qt::NoModifier,QString(ch));
+                    QApplication::sendEvent(shellView,&ev);
+                }
+            });
+            connect(&shellProcess,&QProcess::finished,this,[this](int code){
+                qApp->exit(!code&&shellView->toPlainText().count("SuperDevShell")>=2?0:3);
+            });
+            return;
+        }
+        if(test=="git"){
+            for(auto a:findChildren<QAction*>())if(a->objectName()=="icon-git")a->trigger();
+            QTimer::singleShot(2000,this,[this]{
+                grab().save(home+"/git.png");
+                qApp->exit(history->topLevelItemCount()==3&&history->topLevelItem(2)->childCount()>0&&!history->topLevelItem(2)->child(0)->data(0,Qt::UserRole+4).toString().isEmpty()?0:2);
+            });
+            return;
+        }
         if(test=="setup"){
             QTimer::singleShot(500,this,[this]{
                 auto dialog=QApplication::activeModalWidget();
