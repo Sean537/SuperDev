@@ -1,7 +1,21 @@
 #include "build.h"
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 QString Project::decode(QByteArray bytes,QString codec){
     if(bytes.isValidUtf8())return QString::fromUtf8(bytes);
+#ifdef Q_OS_WIN
+    const QMap<QString,UINT> codes{{"GB18030",54936},{"Big5",950},{"Windows-1252",1252},{"Shift_JIS",932},{"System",CP_ACP}};
+    if(codes.contains(codec)){
+        auto code=codes.value(codec);
+        int size=MultiByteToWideChar(code,MB_ERR_INVALID_CHARS,bytes.constData(),bytes.size(),nullptr,0);
+        if(!size)return {};
+        QString out(size,Qt::Uninitialized);
+        if(MultiByteToWideChar(code,MB_ERR_INVALID_CHARS,bytes.constData(),bytes.size(),reinterpret_cast<wchar_t*>(out.data()),size)!=size)return {};
+        return out;
+    }
+#endif
     QStringDecoder decoder(codec.toLatin1().constData(),QStringConverter::Flag::Stateless);
     if(!decoder.isValid())return {};
     QString value=decoder(bytes);

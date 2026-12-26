@@ -127,7 +127,7 @@ void Window::problem(){
                 auto value=c[section.section('|',0,0)].toString();
                 if(!value.isEmpty())text+="## "+section.section('|',1)+"\n\n"+value+"\n\n";
             }
-            content->setMarkdown(text,QTextDocument::MarkdownNoHTML);
+            content->document()->setMarkdown(text,QTextDocument::MarkdownNoHTML);
             auto samples=p["samples"].toArray();
             if(!samples.isEmpty()){loadSamples(samples);bottom->show();bottom->setCurrentIndex(1);}
         });

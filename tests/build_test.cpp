@@ -34,4 +34,24 @@ int main(int argc,char**argv){
     CHECK(steps.first().args.contains("-Wextra")&&steps.first().args.contains("-pipe"))
     p.data["project/overrideoutputname"]="a.cpp";
     CHECK(!p.plan("g++","gnu++20",steps,out).isEmpty())
+    CHECK(write("old.dev","; custom header\r\n[Project]\r\nVer=2\r\nName=\xd6\xd0\xce\xc4\r\nUnitCount=1\r\nCustomKey=77\r\n[Unit1]\r\nFileName=old.cpp\r\n[Extension]\r\nX=2\r\n"))
+    CHECK(write("old.cpp","//\xd6\xd0\xce\xc4\r\n"))
+#ifdef Q_OS_WIN
+    CHECK(p.parse(tmp.filePath("old.dev")).isEmpty())
+    CHECK(p.name=="中文"&&p.migrate().isEmpty())
+    CHECK(QFile::exists(tmp.filePath("old.dev.pre-utf8.bak")))
+    CHECK(QFile::exists(tmp.filePath("old.cpp.pre-utf8.bak")))
+    QFile converted(tmp.filePath("old.cpp"));CHECK(converted.open(QFile::ReadOnly))
+    CHECK(converted.readAll()==QString("//中文\r\n").toUtf8())
+    p.insertUnit("a.cpp");p.removeUnit(0);
+    p.data["project/name"]="测试项目";
+    CHECK(p.save().isEmpty())
+    CHECK(p.parse(tmp.filePath("old.dev")).isEmpty())
+    CHECK(p.name=="测试项目"&&p.get("customkey")=="77"&&p.data.value("extension/x")=="2")
+    CHECK(p.units.size()==1&&p.units[0].endsWith("a.cpp")&&p.raw.contains("; custom header"))
+#endif
+    Project created;created.root=tmp.path();created.file=tmp.filePath("created.dev");
+    created.data["project/name"]="New";created.insertUnit("a.cpp");
+    CHECK(created.save().isEmpty())
+    CHECK(p.parse(created.file).isEmpty()&&p.name=="New"&&p.units.size()==1)
 }
