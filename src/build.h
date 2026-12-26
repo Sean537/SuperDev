@@ -9,6 +9,12 @@ struct Project {
         return data.value("project/"+key.toLower(),fallback);
     }
     QString path(QString s) const;
-    QString parse(QString filename);
+    QString raw;
+    static QString decode(QByteArray bytes,QString codec="GB18030");
+    QString migrate(QString codec="GB18030");
+    QString save();
+    void insertUnit(QString filename);
+    void removeUnit(int index);
+    QString parse(QString filename, QString codec="GB18030");
     QString plan(QString compiler,QString standard,QList<Step>& steps,QString& output,bool debug=false) const;
 };

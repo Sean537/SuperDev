@@ -2,7 +2,7 @@
 QString Project::path(QString s) const {
     return QDir::cleanPath(QDir(root).absoluteFilePath(s.replace('\\','/')));
 }
-QString Project::parse(QString filename) {
+QString Project::parse(QString filename,QString codec) {
     *this={};
     QFileInfo info(filename);
     root=info.absolutePath();
@@ -15,7 +15,8 @@ QString Project::parse(QString filename) {
     QFile input(file);
     if(!input.open(QFile::ReadOnly)) return input.errorString();
     auto bytes=input.readAll();
-    QString content=bytes.isValidUtf8()?QString::fromUtf8(bytes):QString::fromLocal8Bit(bytes);
+    QString content=raw=decode(bytes,codec);
+    if(content.isNull())return "无法可靠解码项目文件，请在设置中选择原编码";
     QString section;
     for(auto line:content.split('\n')){
         line=line.trimmed();
@@ -24,18 +25,24 @@ QString Project::parse(QString filename) {
             data[section+"/"+line.left(i).trimmed().toLower()]=line.mid(i+1).trimmed();
     }
     int count=get("unitcount").toInt();
-    if(count<1||count>50000) return "无效的 UnitCount 或不支持的旧版项目";
+    if(!data.contains("project/unitcount")||count<0||count>50000) return "无效的 UnitCount 或不支持的旧版项目";
     for(int i=1;i<=count;++i){
         auto s=data.value(QString("unit%1/filename").arg(i));
         if(s.isEmpty()) return QString("Unit%1 缺少文件名").arg(i);
         units<<path(s);
+    }
+    if(get("ver")=="0"||data.contains("project/noconsole")){
+        data["project/type"]=get("noconsole")=="0"?"1":get("isdll")=="1"?"3":"0";
+        data["project/includes"]=get("includedirs");
+        data["project/compiler"]=get("compileroptions");
+        data["project/iscpp"]=get("use_gpp");
     }
     name=get("name",name);
     return {};
 }
 QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QString& output,bool debug) const {
     steps.clear();
-    if(get("usecustommakefile")=="1") return "暂不支持自定义 Makefile";
+
     // Index order follows the compiler options in Orwell Dev-C++ 5.11.
     auto options=get("compilersettings");
     auto choice=[&](int i){return i<options.size()?options[i].digitValue():0;};
@@ -92,6 +99,15 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
     };
     if(target.isEmpty()||sameOutput(file))return "无效输出路径";
     for(auto src:units)if(sameOutput(src))return "输出不能覆盖源文件";
+    if(get("usecustommakefile")=="1"){
+        if(!QFileInfo(path(get("custommakefile"))).isFile())return "找不到 Makefile";
+#ifdef Q_OS_WIN
+        steps.append({tool("mingw32-make"),{"-f",path(get("custommakefile"))}});
+#else
+        steps.append({"make",{"-f",path(get("custommakefile"))}});
+#endif
+        return {};
+    }
     auto obj=get("objectoutput");
     auto folder=path(obj.isEmpty()?".superdev/"+base:obj);
     if(!QDir().mkpath(folder)||!QDir().mkpath(QFileInfo(output).absolutePath())) return "无法创建输出目录";
@@ -116,7 +132,7 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
                 if(options.isEmpty())args<<"-Wall";
                 args+=compileFlags;
                 if(type==3) args<<"-fPIC";
-                auto lang=cxx?standard:QString("gnu17");
+                auto lang=cxx?standard:get("cstandard","gnu17");
                 if(!dialect.isEmpty()&&dialect.contains("++")==cxx)lang=dialect;
                 if(ext!="s") args<<"-x"<<(cxx?"c++":"c")<<"-std="+lang;
                 args+=dirs("includes","-I")+flags(cxx?"cppcompiler":"compiler");
@@ -128,6 +144,16 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
             cpp|=cxx;
             objects<<out;
         }
+    }
+    auto icon=get("icon");
+    if(!icon.isEmpty()&&QFile::exists(path(icon))){
+        auto rc=folder+"/superdev-icon.rc",res=folder+"/superdev-icon.o";
+        QSaveFile resource(rc);
+        if(!resource.open(QFile::WriteOnly))return resource.errorString();
+        resource.write(("1 ICON \""+path(icon)+"\"\n").toUtf8());
+        if(!resource.commit())return resource.errorString();
+        steps.append({tool("windres"),{"--codepage=65001","-i",rc,"-O","coff","-o",res}});
+        objects<<res;
     }
     objects+=dirs("objfiles","");
     if(objects.isEmpty()) return "没有可链接的文件";
