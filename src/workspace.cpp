@@ -1,4 +1,39 @@
 #include "window.h"
+
+class HistoryDelegate final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    QSize sizeHint(const QStyleOptionViewItem &option,const QModelIndex &index) const override{
+        auto size=QStyledItemDelegate::sizeHint(option,index);
+        if(!index.data(Qt::UserRole+4).toString().isEmpty())size.setHeight(48);
+        return size;
+    }
+    void paint(QPainter *p,const QStyleOptionViewItem& option,const QModelIndex &index) const override{
+        auto hash=index.data(Qt::UserRole+4).toString();
+        if(hash.isEmpty())return QStyledItemDelegate::paint(p,option,index);
+        p->save();p->setRenderHint(QPainter::Antialiasing);
+        auto rect=option.rect;
+        bool selected=option.state&QStyle::State_Selected;
+        if(selected||option.state&QStyle::State_MouseOver)p->fillRect(rect,selected?option.palette.highlight():option.palette.alternateBase());
+        const QList<QColor> colors{QColor("#579cff"),QColor("#29b986"),QColor("#bf89ef"),QColor("#fa9964")};
+        auto lanes=index.data(Qt::UserRole+5).toString();auto x=rect.left()+7;
+        for(int i=0;i<lanes.size();i++){
+            QChar ch=lanes[i];int px=x+i*7;
+            QColor color=colors[(i/2)%colors.size()];p->setPen(QPen(color,2));
+            if(ch=='|'||ch=='*')p->drawLine(px,rect.top(),px,rect.bottom()+1);
+            if(ch=='*'){p->setBrush(index.row()==0?color:option.palette.base().color());p->drawEllipse(QPoint(px,rect.center().y()),4,4);}
+        }
+        x+=qMax(1,int(lanes.size()))*7+6;
+        auto font=option.font;font.setPixelSize(13);p->setFont(font);
+        p->setPen(selected?Qt::white:option.palette.text().color());
+        auto width=qMax(1,rect.right()-x-6);
+        p->drawText(QRect(x,rect.top()+3,width,21),Qt::AlignVCenter,p->fontMetrics().elidedText(index.data().toString(),Qt::ElideRight,width));
+        font.setPixelSize(11);p->setFont(font);p->setPen(selected?Qt::white:QColor(qApp->property("iconColor").toString()));
+        auto detail=hash+"   "+index.data(Qt::UserRole+6).toString();
+        p->drawText(QRect(x,rect.top()+24,width,18),Qt::AlignVCenter,p->fontMetrics().elidedText(detail,Qt::ElideRight,width));
+        p->restore();
+    }
+};
 QIcon Window::glyph(QString key,QString color)const{
     static const QMap<QString,QString> paths={
         {"file","M5 3h9l5 5v13H5z M14 3v6h5 M8 13h8 M8 17h6"},
@@ -100,7 +135,7 @@ void Window::setupFileTree(){
 void Window::gitTree(){
     history->clear();
     auto dir=folder();
-    for(auto command:QStringList{"status --short","branch --list","log --graph --decorate --oneline -80"}){
+    for(auto command:QStringList{"status --short","branch --list","log --all --graph --date=short --format=%h%x09%ad%x09%an%x09%s -80"}){
         auto group=new QTreeWidgetItem(history,QStringList{command.startsWith("log")?trUI("提交图","Commit graph"):command.startsWith("branch")?trUI("分支","Branches"):trUI("更改","Changes")});
         group->setExpanded(true);
         auto p=new QProcess(history);p->setWorkingDirectory(dir);
@@ -114,9 +149,16 @@ void Window::gitTree(){
                 auto item=new QTreeWidgetItem(parent,QStringList{row});
                 item->setToolTip(0,row);
                 if(p->arguments().contains("status"))item->setData(0,Qt::UserRole,QDir(dir).absoluteFilePath(row.mid(3).trimmed()));
-                if(p->arguments().contains("log"))item->setData(0,Qt::UserRole+4,QRegularExpression("\\b[a-f0-9]{7,40}\\b").match(row).captured());
+                if(p->arguments().contains("log")&&row.contains('\t')){
+                    auto first=row.section('\t',0,0);
+                    auto hash=QRegularExpression("[a-f0-9]{7,40}$").match(first).captured();
+                    item->setData(0,Qt::UserRole+4,hash);
+                    item->setData(0,Qt::UserRole+5,first.left(first.size()-hash.size()));
+                    item->setData(0,Qt::UserRole+6,row.section('\t',1,1)+"   "+row.section('\t',2,2));
+                    item->setText(0,row.section('\t',3));
+                }
             }
-            history->resizeColumnToContents(0);
+            history->viewport()->update();
         });
         connect(p,&QProcess::errorOccurred,this,[this,p,index](auto){if(index.isValid())new QTreeWidgetItem(history->itemFromIndex(index),QStringList{p->errorString()});p->deleteLater();});
         p->start("git",QStringList{"-c","core.quotepath=false","-c","status.relativePaths=true","--no-pager"}+command.split(' '));
@@ -155,8 +197,8 @@ void Window::setupWorkspace(QMenu* view,QMenu* run){
             }
         }
     });
-    outline->setHeaderHidden(true);history->setHeaderHidden(true);history->header()->setStretchLastSection(false);
-    history->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    outline->setHeaderHidden(true);history->setHeaderHidden(true);history->header()->setStretchLastSection(true);history->setIndentation(12);history->setItemDelegate(new HistoryDelegate(history));
+    history->setMouseTracking(true);
     debugTree->setHeaderLabels({trUI("调试","Debug"),trUI("值 / 行号","Value / Line")});
     auto panel=[&](QWidget *page,QString key,QString title){
         side->addWidget(page);
@@ -170,7 +212,7 @@ void Window::setupWorkspace(QMenu* view,QMenu* run){
     };
     panel(tree,"files",trUI("资源管理器","Explorer"))->setChecked(true);
     auto searchAction=panel(search,"search",trUI("搜索","Search"));searchAction->setShortcut(QKeySequence("Ctrl+Shift+F"));
-    auto gitPage=new QWidget;
+    auto gitPage=new QWidget;gitPage->setMinimumWidth(250);
     auto gitLayout=new QVBoxLayout(gitPage);gitLayout->setContentsMargins(6,8,6,0);
     auto message=new QLineEdit;message->setPlaceholderText(trUI("提交说明","Commit message"));
     auto actions=new QHBoxLayout;auto commit=new QPushButton(trUI("提交暂存区","Commit staged"));auto refreshGraph=new QPushButton(trUI("刷新","Refresh"));

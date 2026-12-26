@@ -71,10 +71,12 @@ Window::Window(){
         for(QString name:{"g++","clang++"})
             registerCompiler(QStandardPaths::findExecutable(name,{root.filePath(d+"/bin")}),d+" · "+name);
     for(QString n:{"g++","clang++"}) registerCompiler(QStandardPaths::findExecutable(n),"系统 · "+n);
-    for(auto path:settings.value("extra").toStringList())registerCompiler(path,path);
+    for(auto path:settings.value("extra").toStringList()){
+        auto dir=QFileInfo(path).dir();dir.cdUp();registerCompiler(path,dir.dirName()+" · "+QFileInfo(path).completeBaseName());
+    }
     compiler->setCurrentIndex(qMax(0,compiler->findData(settings.value("compiler"))));
-    compiler->setMaximumWidth(260);
-    connect(compiler,&QComboBox::currentIndexChanged,this,[this]{settings.setValue("compiler",compiler->currentData());});
+    compiler->setMaximumWidth(244);compiler->setToolTip(compiler->currentData().toString());
+    connect(compiler,&QComboBox::currentIndexChanged,this,[this]{compiler->setToolTip(compiler->currentData().toString());settings.setValue("compiler",compiler->currentData());});
     action(run,"添加编译器…",{},[this,registerCompiler]{
         auto path=QFileDialog::getOpenFileName(this,"选择 g++ 或 clang++");
         if(path.isEmpty())return;
@@ -180,7 +182,7 @@ int main(int argc,char **argv){
     QtWebView::initialize();
 #endif
     QApplication app(argc,argv);
-    app.setStyle("Fusion");
+    app.setStyle("Fusion");app.setWindowIcon(QIcon(":/ui/superdev.svg"));
     Window w;
     auto args=app.arguments().mid(1);
     bool test=args.removeAll("--smoke");
