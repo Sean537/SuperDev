@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod assistant;
 mod language;
 use std::{collections::HashMap, fs, io::{Read, Write}, path::{Path, PathBuf}, process::{Command, Stdio}, sync::{Arc,Mutex}};
 use portable_pty::{native_pty_system, CommandBuilder, PtySize, MasterPty, ChildKiller};
@@ -106,8 +107,9 @@ fn handle(app:tauri::AppHandle,op:String,a:Value)->Result<Value>{
         "init"=>{
             fs::create_dir_all(home().join("config")).map_err(err)?;
             let prefs:Value=fs::read(config()).ok().and_then(|b|serde_json::from_slice(&b).ok()).unwrap_or(json!({}));
-            Ok(json!({"home":path(&home()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).is_file()).collect::<Vec<_>>()}))
+            Ok(json!({"endpoint":assistant::endpoint(),"model":assistant::model(),"home":path(&home()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).is_file()).collect::<Vec<_>>()}))
         },
+        "suggest"=>assistant::suggest(&a),
         "semantic"=>language::query(a.clone()),
         "scan"=>Ok(json!(scan())),
         #[cfg(windows)]

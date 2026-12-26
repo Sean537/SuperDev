@@ -24,9 +24,10 @@ export const groups={
  projectMenu:['项目','project','props','add','unload','-','configure','cmakeBuild','tools'],
  runMenu:['运行','build','run','go','external','stop','-','debug','continue','step','into','out','point','-','shell','sample'],
  gitMenu:['Git','git','init','changes','commit'],
- toolsMenu:['工具','tools','extensions','luogu','defaults','settings']
+ toolsMenu:['工具','tools','assistant','extensions','luogu','defaults','settings']
 }
 export const actions={
+ assistant:['Sparkles','AI 代码修改'],
  configure:['Settings2','配置 CMake 工程'],cmakeBuild:['Boxes','构建 CMake 工程'],external:['ExternalLink','在独立终端中编译运行'],
  new:['FilePlus2','新建文件','Ctrl+N'],project:['FolderPlus','新建项目','Ctrl+Shift+N'],open:['FolderOpen','打开文件','Ctrl+O'],folder:['FolderTree','打开文件夹','Ctrl+K'],save:['Save','保存','Ctrl+S'],saveAs:['FileText','另存为','Ctrl+Shift+S'],saveAll:['SaveAll','全部保存','Ctrl+Alt+S'],close:['X','关闭标签','Ctrl+W'],allClose:['PanelTop','关闭全部'],
  undo:['Undo2','撤销','Ctrl+Z'],redo:['Redo2','重做','Ctrl+Y'],cut:['Scissors','剪切','Ctrl+X'],copy:['Copy','复制','Ctrl+C'],paste:['ClipboardPaste','粘贴','Ctrl+V'],find:['Search','查找','Ctrl+F'],replace:['Replace','替换','Ctrl+H'],goto:['MoveRight','转到行','Ctrl+G'],comment:['CodeXml','切换注释','Ctrl+/'],format:['AlignLeft','格式化','Ctrl+Alt+L'],

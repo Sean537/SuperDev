@@ -15,6 +15,8 @@ const api=async(op,a={})=>{
 }
 const ctx=await api('init')
 const p=Object.assign(structuredClone(defaults),ctx.prefs)
+p.endpoint ||=ctx.endpoint||'https://api.openai.com/v1/chat/completions'
+p.model ||=ctx.model||'gpt-4.1-mini'
 p.templates={...defaults.templates,...p.templates}
 function detect(){
  const find=re=>ctx.tools.find(t=>re.test(base(t)))
@@ -326,6 +328,7 @@ function field(key,name,hint,type='text',items=[]){
 }
 async function settings(page='look',lang=p.defaultLang){
  const pages={look:['Palette','外观与字体','选择主题并实时预览编辑器。'],editing:['SlidersHorizontal','编辑习惯','设置缩进、自动换行和文件编码。'],defaults:['NotebookPen','默认源','新文件会使用这里的代码。修改会自动保存到本机。'],compiler:['Hammer','编译与调试','项目中的独立编译选项可能覆盖全局参数。'],runtime:['Terminal','运行环境','可使用程序名或可执行文件的绝对路径。'],keys:['Keyboard','键盘快捷键','点选快捷键并按下新的组合键。'],layout:['PanelLeft','布局与存储','配置保存在程序的 config 目录。']}
+ pages.assistant=['Sparkles','AI 助手','兼容 Chat Completions 接口。每次发送前都需要确认。']
  let [icon,name,help]=pages[page]
  const el=dialog('设置','Settings',`<div class="pref"><div class="prefnav">${Object.entries(pages).map(([k,[ico,t]])=>`<button data-page="${k}" class="${page===k?'active':''}">${ic(ico,19)}${t}</button>`).join('')}</div><div class="prefbody scroller"><h2>${ic(icon,23)}${name}</h2><p>${help}</p><div id="fields"></div></div></div>`,'settings')
  $$('[data-page]').forEach(b=>b.onclick=()=>settings(b.dataset.page))
@@ -337,6 +340,7 @@ async function settings(page='look',lang=p.defaultLang){
  if(page==='runtime')fields.innerHTML=['python','node','git','cmake','shell'].map((k,i)=>field(k,['Python','Node.js','Git','CMake','Shell'][i],['运行 .py 文件的解释器。','执行 JavaScript 文件。','提供项目历史、差异和暂存。','CMake 工程配置和构建。','内置终端默认启动的程序。'][i],'path')).join('')+field('termSize','终端字号','设置字符大小。','number')
  if(page==='runtime')fields.innerHTML+=field('external','F11 使用独立终端','仅 Windows，程序结束时窗口自动关闭。关闭后使用内置终端。','check')
  if(page==='compiler')fields.innerHTML+=field('semantic','clangd 语义分析','启用 C/C++ 补全、声明、定义与签名。额外占用内存，空闲 25 秒后自动退出。','check')+field('clangd','clangd 路径','可使用 LLVM 或 Qt Creator 随附的 clangd。','path')
+ if(page==='assistant')fields.innerHTML=field('endpoint','服务地址','支持 HTTPS 和本机 HTTP。')+field('model','模型','填写所用服务提供的模型名称。')+'<p>密钥通过 SUPERDEV_AI_KEY 环境变量提供。仅当此页地址与 SUPERDEV_AI_URL 一致时使用该密钥。未设置地址变量时，仅向默认 OpenAI 接口提供密钥。修改环境变量后请重启。</p>'
  if(page==='keys'){
   fields.innerHTML=Object.entries(actions).filter(([,v])=>v[2]).map(([k,[icon,t]])=>`<label class="field"><b>${ic(icon)} ${t}</b><input readonly data-shortcut="${k}" value="${esc(shortcut(k))}"></label>`).join('')+'<button id="restore">恢复默认</button>'
   $$('[data-shortcut]').forEach(b=>b.onkeydown=e=>{e.preventDefault();if(['Shift','Control','Alt','Meta','Escape'].includes(e.key))return;const key=(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+(e.key.length===1?e.key.toUpperCase():e.key);if(Object.keys(actions).some(k=>shortcut(k)===key))return toast('快捷键已被使用',true);p.keys??={};p.keys[b.dataset.shortcut]=key;b.value=key;persist()})
@@ -887,6 +891,28 @@ function palette(){
  }
  entry.oninput=update;entry.onkeydown=e=>{if(e.key==='Enter')$('[data-cmd]',el)?.click()};update();entry.focus()
 }
+async function assistant(d){
+ if(!d||d.special)return toast('请先选择源文件')
+ const source=d.text
+ const task=await ask('AI 代码修改','','输入修改要求，确认后会把 '+d.name+' 的全文与要求发送给 '+p.endpoint+'（'+p.model+'）。请勿发送密钥等敏感信息。')
+ if(!task?.trim())return
+ toast('正在生成修改…')
+ const result=await api('suggest',{source,task,endpoint:p.endpoint,model:p.model})
+ if(!all().includes(d)||source!==d.text)return toast('文件已改变，已丢弃建议')
+ const el=dialog('修改预览 · '+esc(d.name),'Sparkles',`<div class="pad"><div class="mini tall"></div><div class="end"><button id="reject">取消</button><button class="primary" id="accept">${ic('Check')}应用到编辑器</button></div></div>`)
+ const data={name:d.name,text:result.replace(/^\x60\x60\x60[^\n]*\n([\s\S]*?)\n\x60\x60\x60\s*$/,'$1')}
+ const {create}=await code()
+ if(!el.isConnected)return
+ settingsView=create($('.mini',el),data,p)
+ $('#reject').onclick=dismiss
+ $('#accept').onclick=async()=>{
+  dismiss()
+  if(!all().includes(d)||source!==d.text)return toast('文件已改变，未应用')
+  await focusSource(d)
+  const v=view()
+  v.dispatch({changes:{from:0,to:v.state.doc.length,insert:data.text}})
+ }
+}
 async function dispatch(id,info={}){
  let d=info.doc||active(),path=info.path||d?.path,v=view()
  if(['explorer','search','git','outline','extensions'].includes(id)){$('aside').hidden=false;return renderSide(id)}
@@ -923,6 +949,7 @@ async function dispatch(id,info={}){
  case 'defaults':return settings('defaults')
  case 'setup':return setup()
  case 'tools':return tools()
+ case 'assistant':return assistant(d)
  case 'luogu':return luogu()
  case 'refresh':return renderSide()
  case 'shell':return showPanel('shell')
