@@ -59,7 +59,7 @@ void Window::open(QString path){
             auto failed=p.migrate(codec);if(!failed.isEmpty())warn("以下文件未能转码，已保留原件\n"+failed);
         }
         workspace.clear();
-        project=p;refresh();
+        project=p;refresh();startLanguage();
         for(auto src:p.units)if(QFile::exists(src)&&QStringList{"c","cpp","cc","cxx"}.contains(QFileInfo(src).suffix().toLower())){open(src);break;}
         return;
     }
@@ -110,7 +110,7 @@ bool Window::discard(Editor *e){
 }
 void Window::closeTab(int i){
     auto e=editor(i);if(!e||!discard(e))return;
-    tabs->removeTab(i);e->deleteLater();
+    language.close(e->file);tabs->removeTab(i);e->deleteLater();
     if(!tabs->count())add({},defaultText());
     refresh();
 }

@@ -123,6 +123,7 @@ void Editor::keyPressEvent(QKeyEvent* e){
     }
     if(k==Qt::Key_Tab&&!c.hasSelection()){insertPlainText(indentUnit);return;}
     QString left="([{",right=")]}";
+    if(semantic&&hints&&(e->text()=="("||e->text()==","))QTimer::singleShot(0,this,[this]{semantic("signatureHelp");});
     if(e->text()=="("&&hints){
         auto prev=c;prev.movePosition(QTextCursor::PreviousWord);prev.select(QTextCursor::WordUnderCursor);hint(prev.selectedText());
     }
@@ -145,6 +146,7 @@ void Editor::keyPressEvent(QKeyEvent* e){
     if(!suggest&&!manual)return;
     c=textCursor(); c.select(QTextCursor::WordUnderCursor);
     auto prefix=c.selectedText();
+    if(semantic&&(manual||QString(".>:").contains(e->text())||(prefix.size()>=2&&!e->text().isEmpty()&&e->text()[0].isLetter())))semantic("completion");
     if(!manual&&(prefix.size()<2||e->text().isEmpty()||!e->text()[0].isLetter())){completion->popup()->hide();return;}
     if(manual&&prefix.trimmed().isEmpty())prefix.clear();
     completion->setCompletionPrefix(prefix);
@@ -181,7 +183,7 @@ void Editor::index(const QStringList& items){
     auto it=QRegularExpression("\\b[A-Za-z_]\\w{2,}\\b").globalMatch(toPlainText());
     while(it.hasNext())list<<it.next().captured();
     list.removeDuplicates();list.sort();
-    if(auto model=qobject_cast<QStringListModel*>(completion->model()))model->setStringList(list);
+    if(!completion->popup()->isVisible())if(auto model=qobject_cast<QStringListModel*>(completion->model()))model->setStringList(list);
 }
 void Editor::hint(QString token){
     QStringList matches;
@@ -210,4 +212,30 @@ void Editor::contextMenuEvent(QContextMenuEvent* e){
 void Editor::mousePressEvent(QMouseEvent *e){
     QPlainTextEdit::mousePressEvent(e);
     if(e->modifiers().testFlag(Qt::ControlModifier)&&e->button()==Qt::LeftButton&&navigate)navigate(false);
+}
+
+void Editor::showCompletion(QJsonValue value){
+    if(!hasFocus()&&!completion->popup()->isVisible())return;
+    QStringList list;
+    auto results=value.isArray()?value.toArray():value.toObject()["items"].toArray();
+    for(auto result:results){
+        auto entry=result.toObject();
+        auto text=entry["filterText"].toString().trimmed();
+        if(text.isEmpty())text=entry["label"].toString().trimmed().section('(',0,0);
+        if(!text.isEmpty())list<<text;
+    }
+    if(list.isEmpty())return;
+    list.removeDuplicates();
+    auto c=textCursor();auto before=c.block().text().left(c.positionInBlock());
+    auto prefix=QRegularExpression("[a-zA-Z_0-9]+$").match(before).captured();
+    if(auto model=qobject_cast<QStringListModel*>(completion->model()))model->setStringList(list);
+    completion->setCompletionPrefix(prefix);
+    if(completion->completionCount()&&completion->currentCompletion()!=prefix){
+        auto r=cursorRect();r.setWidth(310);completion->complete(r);
+    }
+}
+void Editor::showSignature(QJsonValue value){
+    QStringList labels;
+    for(auto r:value.toObject()["signatures"].toArray())labels<<r.toObject()["label"].toString();
+    if(!labels.isEmpty()&&hasFocus())QToolTip::showText(viewport()->mapToGlobal(cursorRect().bottomRight()),labels.mid(0,6).join('\n').toHtmlEscaped().replace("\n","<br>"),this);
 }

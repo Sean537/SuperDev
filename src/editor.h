@@ -25,6 +25,9 @@ public:
     std::function<void(int)> toggle;
     std::function<void(bool)> navigate;
     std::function<void(int)> zoomed;
+    std::function<void(QString)> semantic;
+    void showCompletion(QJsonValue);
+    void showSignature(QJsonValue);
     void configure(QSettings &settings);
     void index(const QStringList& items);
     void repaintMarks(){gutter->update();markLine();}

@@ -29,7 +29,7 @@ void Window::applySettings(){
     for(int i=0;i<tabs->count();i++)editor(i)->configure(settings);
     auto seconds=settings.value("autosave",0).toInt();autoSave.stop();if(seconds>0)autoSave.start(seconds*1000);
     auto f=log->font();f.setFamily(settings.value("font","Consolas").toString());f.setPointSize(settings.value("terminalSize",11).toInt());log->setFont(f);
-    updateMirror();
+    updateMirror();startLanguage();
 }
 void Window::settingsPage(int index){
     QDialog dialog(this);dialog.resize(880,640);dialog.setWindowTitle(trUI("设置","Settings"));
@@ -97,6 +97,7 @@ void Window::settingsPage(int index){
     line(trUI("C++ 编译参数","C++ flags"),"flags/cppcompiler");
     line(trUI("链接参数","Link flags"),"flags/linker");
     line("GDB","gdb");
+    line("clangd","clangd",Language::detect());
     page(trUI("文件与运行","Files & Run"),"files");
     combo(trUI("旧项目原编码","Legacy encoding"),"codec",{"GB18030","Big5","Windows-1252","Shift_JIS","System"},"GB18030");
     check(trUI("打开项目时备份并转为 UTF-8","Back up and convert projects to UTF-8"),"migrate");

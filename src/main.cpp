@@ -159,6 +159,8 @@ Window::Window(){
         if(a->objectName().isEmpty())a->setObjectName(a->shortcut().toString().toUtf8().toHex());
         a->setShortcut(QKeySequence(settings.value("keys/"+a->objectName(),a->shortcut().toString()).toString()));
     }
+    connect(compiler,&QComboBox::currentIndexChanged,this,&Window::startLanguage);
+    connect(standard,&QComboBox::currentIndexChanged,this,&Window::startLanguage);
     applySettings();
     if(english)translateUi(this);
     if(!QFileInfo(config).isWritable()) warn("配置目录不可写，请将程序移到可写目录。");

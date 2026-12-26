@@ -7,6 +7,11 @@ QStringList Window::projectSources()const{
 void Window::configureEditor(Editor* e){
     e->configure(settings);e->points=breakpoints.value(e->file);
     e->toggle=[this,e](int n){toggleBreakpoint(e,n);};
+    e->semantic=[this,e](QString method){
+        language.request(e,method,[e,method](QJsonValue v){
+            if(method=="signatureHelp")e->showSignature(v);else e->showCompletion(v);
+        });
+    };
     e->navigate=[this,e](bool impl){navigate(e,impl);};
     e->zoomed=[this](int n){
         settings.setValue("size",n);
@@ -49,9 +54,27 @@ void Window::symbols(){
         }
     }
     outline->expandAll();
-    editor()->index(symbolIndex);
+    editor()->index(symbolIndex);language.sync(editor());
+}
+void Window::startLanguage(){
+    auto tool=settings.value("clangd",Language::detect()).toString();
+    QStringList flags{"-std="+standard->currentText()};
+    flags+=QProcess::splitCommand(settings.value("flags/cppcompiler").toString());
+    for(auto dir:project.get("includes").split(QRegularExpression("[;,]"),Qt::SkipEmptyParts))flags<<"-I"+project.path(dir);
+    language.configure(tool,compiler->currentData().toString(),folder(),flags);
+    parseTimer.start(650);
 }
 void Window::navigate(Editor *e,bool impl){
+    if(!language.request(e,impl?"definition":"declaration",[this,e,impl](QJsonValue value){
+        if(e!=editor())return;
+        auto target=value.isArray()?value.toArray().at(0).toObject():value.toObject();
+        auto path=QUrl(target["uri"].toString()).toLocalFile();
+        if(!QFileInfo(path).isFile())return fallbackNavigation(e,impl);
+        auto pos=target["range"].toObject()["start"].toObject();
+        open(path);if(editor()->file==path)editor()->jump(pos["line"].toInt()+1,pos["character"].toInt()+1);
+    }))fallbackNavigation(e,impl);
+}
+void Window::fallbackNavigation(Editor *e,bool impl){
     auto c=e->textCursor();c.select(QTextCursor::WordUnderCursor);
     auto name=c.selectedText();symbols();
     QStringList best;

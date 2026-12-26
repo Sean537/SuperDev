@@ -2,6 +2,7 @@
 #include "editor.h"
 #include "build.h"
 #include "terminal.h"
+#include "language.h"
 
 class Window : public QMainWindow {
     QString home=QCoreApplication::applicationDirPath(),config=home+"/config/";
@@ -23,6 +24,9 @@ class Window : public QMainWindow {
     QString trUI(QString zh,QString en)const{return english?en:zh;}
     QString workspace;
     QString sessionKey;
+    Language language;
+    void startLanguage();
+    void fallbackNavigation(Editor*,bool);
     void setupWorkspace(QMenu *view,QMenu *run);
     void splitEditor();
     void gitTree();
