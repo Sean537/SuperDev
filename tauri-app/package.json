@@ -1,7 +1,7 @@
 {
   "name": "superdev",
   "private": true,
-  "version": "0.3.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 1420",
@@ -21,7 +21,6 @@
     "@codemirror/language": "^6",
     "@codemirror/search": "^6",
     "@codemirror/state": "^6",
-    "@codemirror/theme-one-dark": "^6",
     "@codemirror/view": "^6",
     "@lezer/highlight": "^1",
     "@tauri-apps/api": "^2.8.0",
@@ -39,7 +38,6 @@
     "@tauri-apps/cli": "^2",
     "playwright": "^1.56",
     "prettier": "^3.10.3",
-    "typescript": "^5.9",
     "vite": "^7"
   }
 }

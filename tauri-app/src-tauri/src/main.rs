@@ -130,7 +130,7 @@ fn curl(url: &str) -> Command {
         "--max-time",
         "600",
         "--user-agent",
-        "SuperDev-IDE/0.3",
+        concat!("SuperDev-IDE/",env!("CARGO_PKG_VERSION")),
     ]);
     #[cfg(windows)]
     cmd.arg("--ssl-revoke-best-effort");

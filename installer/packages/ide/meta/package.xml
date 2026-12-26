@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Package>
     <DisplayName>Super Dev IDE</DisplayName>
-    <Description>Qt 6 editor and runtime</Description>
-    <Version>0.2.1</Version>
+    <Description>Super Dev / Tauri desktop IDE</Description>
+    <Version>@VERSION@</Version>
     <ReleaseDate>2026-12-26</ReleaseDate>
     <ForcedInstallation>true</ForcedInstallation>
     <Script>install.qs</Script>

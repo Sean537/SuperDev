@@ -59,8 +59,8 @@ tar.exe -a -cf "$dest-Portable.zip" -C $data .
 Assert-StudioStep
 if(!$PortableOnly){
     Copy-Item installer/packages/ide/meta "$stage/packages/ide/meta" -Recurse
-    $config=(Get-Content installer/config.xml -Raw).Replace('0.2.1',$version).Replace('@HomeDir@/SuperDev','@HomeDir@/SuperDevStudio').Replace('<StartMenuDir>Super Dev','<StartMenuDir>Super Dev Studio')
-    $package=(Get-Content installer/packages/ide/meta/package.xml -Raw).Replace('0.2.1',$version).Replace('Qt 6 editor and runtime','Super Dev Studio / Tauri desktop IDE')
+    $config=(Get-Content installer/config.xml -Raw).Replace('@VERSION@',$version)
+    $package=(Get-Content installer/packages/ide/meta/package.xml -Raw).Replace('@VERSION@',$version)
     $config | Set-Content "$stage/config.xml" -Encoding UTF8
     $package | Set-Content "$stage/packages/ide/meta/package.xml" -Encoding UTF8
     & "$QtRoot\Tools\QtInstallerFramework\4.11\bin\binarycreator.exe" --offline-only --compression 1 -c "$stage/config.xml" -p "$stage/packages" "$dest-Setup.exe"
