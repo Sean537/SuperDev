@@ -9,7 +9,7 @@ import {markdown} from '@codemirror/lang-markdown'
 import {foldAll,unfoldAll,toggleFold} from '@codemirror/language'
 import { snippetCompletion, startCompletion } from '@codemirror/autocomplete'
 import { indentUnit, syntaxHighlighting, HighlightStyle } from '@codemirror/language'
-import { tags as t } from '@lezer/highlight'
+import { highlightTree, tags as t } from '@lezer/highlight'
 import { cpp } from '@codemirror/lang-cpp'
 import { python } from '@codemirror/lang-python'
 import { javascript } from '@codemirror/lang-javascript'
@@ -18,7 +18,7 @@ import { css } from '@codemirror/lang-css'
 import { json } from '@codemirror/lang-json'
 import { ext } from './icons'
 const languages = {
-  md:markdown, markdown,
+  md:markdownEditor, markdown:markdownEditor,
   cpp,
   c,
   cc: cpp,
@@ -34,6 +34,27 @@ const languages = {
   htm: html,
   css,
   json,
+}
+const fencedLanguage=name=>{
+ const type=({'c++':'cpp',python:'py',javascript:'js',typescript:'ts'})[name.toLowerCase()]||name.toLowerCase()
+ if(['md','markdown'].includes(type)||!Object.hasOwn(languages,type))return null
+ return languages[type]().language
+}
+function markdownEditor(){return markdown({codeLanguages:fencedLanguage})}
+export function highlightFences(page){
+ for(const el of page.querySelectorAll('pre > code[class^="language-"]')){
+  const language=fencedLanguage(el.className.slice(9))
+  const text=el.textContent
+  if(!language||text.length>100000)continue
+  let cursor=0
+  const output=document.createDocumentFragment()
+  highlightTree(language.parser.parse(text),highlight,(from,to,cls)=>{
+    const span=document.createElement('span')
+    span.className=cls;span.textContent=text.slice(from,to)
+    output.append(text.slice(cursor,from),span);cursor=to
+  })
+  output.append(text.slice(cursor));el.replaceChildren(output)
+ }
 }
 function c() {
   return cpp()

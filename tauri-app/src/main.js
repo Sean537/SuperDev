@@ -354,7 +354,7 @@ document.addEventListener(
       (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') +
       (e.altKey ? 'Alt+' : '') +
       (e.shiftKey ? 'Shift+' : '') +
-      (e.code==='Backquote'?'`':e.code === 'Space' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key)
+      (e.code==='BracketLeft'?'[':e.code==='Backquote'?'`':e.code === 'Space' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key)
     const act = Object.keys(actions).find((k) => shortcut(k).toLowerCase() === key.toLowerCase())
     if (
       !act ||
@@ -382,7 +382,7 @@ function recent(path) {
 function footer() {
   const d = active()
   const kind=runKind(workspace,d?.special?null:d)
-  $('.mainRun span').textContent=({python:'运行',js:'运行',web:'启动本地服务器',markdown:'预览'})[kind]||'编译运行'
+  actions.go[1]=$('.mainRun span').textContent=({python:'运行',js:'运行',web:'启动本地服务器',markdown:'预览'})[kind]||'编译运行'
   $('#projectName').textContent = proj?.name || workspace?.file || base(root) || '未打开文件夹'
   $('#position').textContent = d?.line ? `行 ${d.line}，列 ${d.col}` : ''
   $('#encoding').textContent =
@@ -409,6 +409,12 @@ function tabUI() {
           .join('')
       : `<div class="tab selected">${ic(i ? 'Columns2' : 'House')}${i ? '新编辑组' : '欢迎使用'}${i ? `<button data-collapse>${ic('X', 14)}</button>` : ''}</div>`
     bar.scrollLeft = left
+    const selected=$('.selected',bar)
+    if(selected&&!document.body.classList.contains('movingTab')){
+      const b=bar.getBoundingClientRect(),t=selected.getBoundingClientRect()
+      if(t.left<b.left)bar.scrollLeft+=t.left-b.left
+      else if(t.right>b.right)bar.scrollLeft+=t.right-b.right
+    }
   })
   footer()
 }
@@ -2244,6 +2250,7 @@ async function build(mode) {
       args = [],
       messages = ''
     if(projectBuild){
+      if(mode==='debug'&&(kind==='sln'||kind==='cmake'&&isCl(p.compiler)))throw Error('MSVC 调试请使用 Visual Studio')
       tool=await buildProject({ws:workspace,root,mode,p,api,exec,ask,log,diagnostics,read,pick,choice,aborted:()=>aborted})
       if(!tool||aborted)return
     }else if (script) {
@@ -2359,7 +2366,7 @@ async function preview(d = active()) {
     const page=document.createElement('article')
     if(markdown){page.className='paper markdown scroller';frame.replaceWith(page)}
     const refresh = async () => {
-      if(markdown){const {render}=await import('./reader');page.replaceChildren();render(page,d.text);return}
+      if(markdown){const {render}=await import('./reader');const {highlightFences}=await code();page.replaceChildren();render(page,d.text,highlightFences);return}
       let html = d.text
       if (d.path) {
         for (let [full, url] of html.matchAll(/<link\b[^>]*href=["']([^"']+\.css)["'][^>]*>/gi)) {

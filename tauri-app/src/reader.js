@@ -4,7 +4,7 @@ import katex from 'katex'
 import 'katex/dist/katex.min.css'
 
 // Preserve TeX through Markdown's handling of backslashes and underscores.
-export function render(body, source) {
+export function render(body, source, highlightFences) {
   const math = []
   const md = source.replace(/```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]+?\$\$|\$[^\n$]+\$/g, (raw) => {
     if (!raw.startsWith('$')) return raw
@@ -35,8 +35,14 @@ export function render(body, source) {
       'sub',
       'del',
     ],
-    ALLOWED_ATTR: [],
+    ALLOWED_ATTR: highlightFences?['class']:[],
   })
+  if(highlightFences){
+   for(const el of fragment.querySelectorAll('[class]')){
+    if(el.tagName!=='CODE'||!/^language-[a-z0-9+#-]+$/i.test(el.className))el.removeAttribute('class')
+   }
+   highlightFences(fragment)
+  }
   const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT)
   const nodes = []
   while (walker.nextNode()) nodes.push(walker.currentNode)
