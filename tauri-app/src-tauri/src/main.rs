@@ -1,1 +1,241 @@
-fn main() {}
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+use std::{collections::HashMap, fs, io::{Read, Write}, path::{Path, PathBuf}, process::{Command, Stdio}, sync::{Arc,Mutex}};
+use portable_pty::{native_pty_system, CommandBuilder, PtySize, MasterPty, ChildKiller};
+use serde_json::{json,Value};
+use tauri::{Emitter,Manager};
+use sha2::{Digest,Sha256};
+
+type Result<T> = std::result::Result<T,String>;
+fn err(e: impl std::fmt::Display)->String { e.to_string() }
+fn home()->PathBuf { std::env::current_exe().unwrap().parent().unwrap().into() }
+fn config()->PathBuf { home().join("config").join("studio.json") }
+fn path(p:&Path)->String {p.to_string_lossy().replace('\\',"/")}
+fn program(tool:&str)->Command{
+    let mut c=Command::new(tool);
+    c.env_remove("SUPERDEV_AI_KEY");
+    #[cfg(windows)] {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x08000000);
+    }
+    c
+}
+fn with_bin(dir:&str)->String{
+    let mut list=vec![];
+    if(!dir.is_empty()){list.push(PathBuf::from(dir));}
+    list.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+    std::env::join_paths(list).unwrap_or_default().to_string_lossy().into()
+}
+fn detect(dir:&Path,out:&mut Vec<String>){
+    for name in ["g++","clang++","gcc","python","python3","git","cmake","qmake","clangd","gdb","node","clang-format"]{
+        let p=dir.join(format!("{}{}",name,std::env::consts::EXE_SUFFIX));
+        let s=path(&p);
+        if p.is_file()&&!s.contains("WindowsApps")&&!out.contains(&s){out.push(s);}
+    }
+}
+fn scan()->Vec<String>{
+    let mut out=vec![];
+    for dir in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()){detect(&dir,&mut out);}
+    for d in [home().join("compilers"),home().join("tools"),"H:/Qt/Tools".into(),"C:/Qt/Tools".into()]{
+        if let Ok(entries)=d.read_dir(){
+            for entry in entries.flatten(){let root=entry.path(); for sub in ["bin","mingw64/bin","QtCreator/bin/clang/bin","cmd",""]{detect(&root.join(sub),&mut out);}}
+        }
+    }
+    for dir in ["H:/Qt/Tools/QtCreator/bin/clang/bin","H:/Qt/Tools/CMake_64/bin","C:/Program Files/Git/cmd","C:/msys64/ucrt64/bin","C:/Program Files/LLVM/bin"]{detect(Path::new(dir),&mut out);}
+    out
+}
+fn atomic(p:&Path, data:&[u8])->Result<()>{
+    let parent=p.parent().ok_or("Invalid path")?;
+    let mut tmp=tempfile::NamedTempFile::new_in(parent).map_err(err)?;
+    tmp.write_all(data).map_err(err)?;
+    if let Ok(meta)=fs::metadata(p){tmp.as_file().set_permissions(meta.permissions()).map_err(err)?;}
+    tmp.persist(p).map_err(err)?;
+    Ok(())
+}
+fn curl(url:&str)->Command{
+    let mut cmd=program("curl");
+    cmd.args(["-q","-fsSL","--proto","=https","--proto-redir","=https","--connect-timeout","15","--max-time","600","--user-agent","SuperDev-IDE/0.3"]);
+    #[cfg(windows)] cmd.arg("--ssl-revoke-best-effort");
+    cmd.arg(url);cmd
+}
+fn output(cmd:&mut Command, input:&str)->Result<Value>{
+    let mut child=cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(err)?;
+    if !input.is_empty(){child.stdin.take().unwrap().write_all(input.as_bytes()).map_err(err)?;}
+    let o=child.wait_with_output().map_err(err)?;
+    Ok(json!({"code":o.status.code().unwrap_or(-1),"out":String::from_utf8_lossy(&o.stdout),"error":String::from_utf8_lossy(&o.stderr)}))
+}
+fn install(app:&tauri::AppHandle,id:&str,url:&str,hash:&str)->Result<Value>{
+    let allowed=["https://github.com/brechtsanders/winlibs_mingw/releases/download/","https://github.com/mstorsjo/llvm-mingw/releases/download/","https://github.com/Kitware/CMake/releases/download/","https://github.com/git-for-windows/git/releases/download/","https://download.qt.io/official_releases/","https://www.python.org/ftp/python/"];
+    if !allowed.iter().any(|prefix|url.starts_with(prefix))||!id.chars().all(|c|c.is_ascii_alphanumeric()||c=='-')||id.is_empty(){return Err("Unknown download".into());}
+    let dir=home().join("tools");fs::create_dir_all(&dir).map_err(err)?;
+    let tmp=tempfile::tempdir_in(&dir).map_err(err)?;
+    let filename=url.rsplit('/').next().unwrap();
+    if !filename.ends_with(".zip")&&!filename.ends_with(".exe"){return Err("Unsupported download".into());}
+    let target=tmp.path().join(filename);
+    let mut child=curl(url).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(err)?;
+    let mut data=child.stdout.take().unwrap();
+    let mut f=fs::File::create(&target).map_err(err)?;
+    let mut sha=Sha256::new();let mut buf=[0;65536];let mut size=0;let mut last=0;
+    loop{
+        let n=data.read(&mut buf).map_err(err)?;if n==0{break;}
+        sha.update(&buf[..n]);f.write_all(&buf[..n]).map_err(err)?;size+=n;
+        if size-last>1048576{last=size;let _=app.emit("download",json!({"id":id,"size":size}));}
+    }
+    drop(f);
+    let o=child.wait_with_output().map_err(err)?;if !o.status.success(){return Err(String::from_utf8_lossy(&o.stderr).into());}
+    let digest=format!("{:x}",sha.finalize());
+    if !hash.is_empty()&&digest!=hash{return Err("SHA-256 mismatch".into());}
+    let dest=dir.join(id);
+    if dest.exists(){return Err(format!("目录已存在 {}",path(&dest)));}
+    if filename.ends_with(".zip")&&!hash.is_empty(){
+        let extracted=tmp.path().join("extracted");fs::create_dir(&extracted).map_err(err)?;
+        if !program("tar").arg("-xf").arg(&target).arg("-C").arg(&extracted).status().map_err(err)?.success(){return Err("无法解压".into());}
+        let entries:Vec<_>=extracted.read_dir().map_err(err)?.flatten().collect();
+        let root=if entries.len()==1&&entries[0].path().is_dir(){entries[0].path()}else{extracted};
+        fs::rename(root,&dest).map_err(err)?;
+    }else{
+        fs::create_dir(&dest).map_err(err)?;fs::rename(target,dest.join(filename)).map_err(err)?;
+    }
+    Ok(json!({"path":path(&dest),"sha":digest,"tools":scan()}))
+}
+fn handle(app:tauri::AppHandle,op:String,a:Value)->Result<Value>{
+    let s=|k:&str|a[k].as_str().unwrap_or("");
+    let p=Path::new(s("path"));
+    let args:Vec<String>=serde_json::from_value(a["args"].clone()).unwrap_or_default();
+    match op.as_str(){
+        "init"=>{
+            fs::create_dir_all(home().join("config")).map_err(err)?;
+            let prefs:Value=fs::read(config()).ok().and_then(|b|serde_json::from_slice(&b).ok()).unwrap_or(json!({}));
+            Ok(json!({"home":path(&home()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).is_file()).collect::<Vec<_>>()}))
+        },
+        "prefs"=>{atomic(&config(),&serde_json::to_vec_pretty(&a).map_err(err)?)?;Ok(Value::Null)},
+        "pick"=>{
+            let mut d=rfd::FileDialog::new();
+            if !s("name").is_empty(){d=d.set_file_name(s("name"));}
+            if p.is_dir(){d=d.set_directory(p);}
+            let selected=match s("kind"){"folder"=>d.pick_folder(),"save"=>d.save_file(),_=>d.pick_file()};
+            Ok(json!(selected.map(|v|path(&v))))
+        },
+        "list"=>{
+            let mut items=vec![];
+            for e in p.read_dir().map_err(err)?.flatten(){
+                let file=e.path();let n=e.file_name().to_string_lossy().into_owned();
+                if n==".git"||n==".superdev"{continue;}
+                items.push(json!({"name":n,"path":path(&file),"dir":file.is_dir()}));
+            } Ok(json!(items))
+        },
+        "read"=>{
+            let bytes=fs::read(p).map_err(err)?;
+            let bom=bytes.starts_with(&[239,187,191]);
+            let (text,encoding)=match std::str::from_utf8(&bytes){
+                Ok(st)=>(st.trim_start_matches('\u{feff}').to_string(),"UTF-8"),
+                Err(_)=>{
+                    let (st,_,errors)=encoding_rs::GB18030.decode(&bytes);
+                    if errors{return Err("无法解码文件".into());}
+                    (st.into_owned(),"GB18030")
+                }
+            };
+            if text.contains('\0'){return Err("不是纯文本文件".into());}
+            Ok(json!({"text":text,"bom":bom,"encoding":encoding,"crlf":text.contains("\r\n")}))
+        },
+        "save"=>{
+            if a["backup"]==true&&p.exists(){
+                let mut copy=p.as_os_str().to_owned();copy.push(".pre-utf8.bak");
+                if !Path::new(&copy).exists(){fs::copy(p,&copy).map_err(err)?;}
+            }
+            atomic(p,s("text").as_bytes())?;Ok(Value::Null)
+        },
+        "mkdir"=>{fs::create_dir(p).map_err(err)?;Ok(Value::Null)},
+        "copy"=>{let dest=Path::new(s("dest"));if dest.exists(){return Err("已存在同名文件".into());}fs::copy(p,dest).map_err(err)?;Ok(Value::Null)},
+        "rename"=>{if Path::new(s("dest")).exists(){return Err("已存在同名文件".into());}fs::rename(p,s("dest")).map_err(err)?;Ok(Value::Null)},
+        "exec"|"project"=>{
+            let mut cmd=if op=="project"{program(&path(&home().join("core").join(format!("devhost{}",std::env::consts::EXE_SUFFIX))))}else{program(s("tool"))};
+            if !s("cwd").is_empty(){cmd.current_dir(s("cwd"));}
+            cmd.env("PATH",with_bin(s("bin"))).args(args);
+            let result=output(&mut cmd,s("input"))?;
+            if op=="exec"{return Ok(result);}
+            let data:Value=serde_json::from_str(result["out"].as_str().unwrap_or("")).map_err(|e|format!("{e} {}",result["error"]))?;
+            if data["error"]!=""{return Err(data["error"].as_str().unwrap_or("Dev error").into());} Ok(data)
+        },
+        "luogu"=>{
+            let id=s("id");if !id.chars().all(|c|c.is_ascii_alphanumeric()||c=='_'){return Err("题号无效".into());}
+            let page=curl(&format!("https://www.luogu.com.cn/problem/{id}")).output().map_err(err)?;
+            let html=String::from_utf8_lossy(&page.stdout);
+            let block=html.split("id=\"lentille-context\"").nth(1).and_then(|v|v.split_once('>')).and_then(|(_,v)|v.split("</script>").next()).ok_or("没有找到公开题面")?;
+            let raw:Value=serde_json::from_str(block).map_err(err)?;Ok(raw["data"]["problem"].clone())
+        },
+        "website"=>{
+            if !s("url").starts_with("https://www.luogu.com.cn/"){return Err("Unsupported site".into());}
+            let url=tauri::Url::parse(s("url")).map_err(err)?;
+            if let Some(w)=app.get_webview_window("luogu"){w.navigate(url).map_err(err)?;w.set_focus().map_err(err)?;}
+            else{tauri::WebviewWindowBuilder::new(&app,"luogu",tauri::WebviewUrl::External(url)).title("洛谷 · Super Dev").inner_size(1100.,780.).build().map_err(err)?;}
+            Ok(Value::Null)
+        },
+        "download"=>install(&app,s("id"),s("url"),s("hash")),
+        "reveal"=>{
+            #[cfg(windows)] let mut cmd=program("explorer.exe");
+            #[cfg(target_os="macos")] let mut cmd=program("open");
+            #[cfg(all(unix,not(target_os="macos")))] let mut cmd=program("xdg-open");
+            if p.is_dir(){cmd.arg(p).spawn().map_err(err)?;} Ok(Value::Null)
+        },
+        _=>Err("Unknown operation".into())
+    }
+}
+#[tauri::command]
+async fn dispatch(app:tauri::AppHandle,op:String,a:Value)->Result<Value>{
+    tauri::async_runtime::spawn_blocking(move||handle(app,op,a)).await.map_err(err)?
+}
+
+struct Session{
+    master:Box<dyn MasterPty+Send>,writer:Box<dyn Write+Send>,killer:Box<dyn ChildKiller+Send+Sync>,generation:u64
+}
+impl Drop for Session{fn drop(&mut self){let _=self.killer.kill();}}
+type Sessions=Arc<Mutex<HashMap<String,Session>>>;
+#[tauri::command]
+fn terminal(app:tauri::AppHandle,state:tauri::State<Sessions>,id:String,op:String,a:Value)->Result<()>{
+    let s=|k:&str|a[k].as_str().unwrap_or("");
+    let size=PtySize{rows:a["rows"].as_u64().unwrap_or(25) as u16,cols:a["cols"].as_u64().unwrap_or(100) as u16,pixel_width:0,pixel_height:0};
+    let mut sessions=state.lock().map_err(err)?;
+    match op.as_str(){
+        "stop"=>{sessions.remove(&id);},
+        "write"=>if let Some(t)=sessions.get_mut(&id){t.writer.write_all(s("data").as_bytes()).map_err(err)?;t.writer.flush().map_err(err)?;},
+        "resize"=>if let Some(t)=sessions.get_mut(&id){t.master.resize(size).map_err(err)?;},
+        "start"=>{
+            sessions.remove(&id);
+            let pair=native_pty_system().openpty(size).map_err(err)?;
+            let mut cmd=CommandBuilder::new(s("tool"));
+            cmd.args(serde_json::from_value::<Vec<String>>(a["args"].clone()).unwrap_or_default());
+            if !s("cwd").is_empty(){cmd.cwd(s("cwd"));}
+            cmd.env("PATH",with_bin(s("bin")));cmd.env("TERM","xterm-256color");cmd.env_remove("SUPERDEV_AI_KEY");
+            let mut child=pair.slave.spawn_command(cmd).map_err(err)?;
+            drop(pair.slave);
+            let mut reader=pair.master.try_clone_reader().map_err(err)?;
+            let writer=pair.master.take_writer().map_err(err)?;
+            let generation=a["generation"].as_u64().unwrap_or(0);
+            sessions.insert(id.clone(),Session{master:pair.master,writer,killer:child.clone_killer(),generation});
+            let sender=app.clone();let tag=id.clone();
+            std::thread::spawn(move||{
+                let mut bytes=[0u8;8192];
+                while let Ok(n)=reader.read(&mut bytes){
+                    if n==0{break;}
+                    if sender.emit("pty",json!({"id":tag,"generation":generation,"data":&bytes[..n]})).is_err(){break;}
+                }
+            });
+            let state=state.inner().clone();
+            std::thread::spawn(move||{
+                let code=child.wait().map(|s|s.exit_code()).unwrap_or(1);
+                if let Ok(mut map)=state.lock(){
+                    if map.get(&id).is_some_and(|s|s.generation==generation){map.remove(&id);}
+                }
+                let _=app.emit("ended",json!({"id":id,"generation":generation,"code":code}));
+            });
+        },
+        _=>return Err("Unknown terminal command".into())
+    }
+    Ok(())
+}
+fn main(){
+    tauri::Builder::default()
+        .manage(Sessions::default())
+        .invoke_handler(tauri::generate_handler![dispatch,terminal])
+        .run(tauri::generate_context!()).expect("Super Dev failed to start");
+}
