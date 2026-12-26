@@ -142,7 +142,7 @@ $('#app').innerHTML = `<header>
    .join(
      '',
    )}<div class="grow"></div><button id="clear" title="清屏">${ic('Trash2')}</button><button id="maximize" title="展开">${ic('Maximize2')}</button><button data-act="panel">${ic('X')}</button></div>
- <div class="panel" id="run"></div><div class="panel" id="shell"></div><div class="panel" id="problems"></div><div class="panel" id="sample"><div><select id="cases"><option>自定义样例</option></select><button data-act="sample" class="primary">${ic('Play')} 测试</button></div><textarea id="stdin" placeholder="标准输入"></textarea><textarea id="expected" placeholder="预期输出"></textarea><pre id="actual">等待运行</pre></div><pre class="panel" id="log"></pre></div>
+ <div class="panel" id="run"></div><div id="terminalTabs" hidden></div><div class="panel" id="problems"></div><div class="panel" id="sample"><div><select id="cases"><option>自定义样例</option></select><button data-act="sample" class="primary">${ic('Play')} 测试</button></div><textarea id="stdin" placeholder="标准输入"></textarea><textarea id="expected" placeholder="预期输出"></textarea><pre id="actual">等待运行</pre></div><pre class="panel" id="log"></pre></div>
  </div></main>
 <footer><button data-act="git">${ic('GitBranch', 15)}<span id="branch">Git</span></button><button data-act="props" id="projectName"></button><div class="grow"></div><span id="position"></span><span id="encoding"></span><span id="language">Super Dev</span><button data-act="tools">${ic('Boxes', 15)} 工具中心</button><button id="aiStatus" title="AI 助手">${ic('Sparkles',16)} AI</button></footer><div id="toast"></div>`
 if (native) {
@@ -344,14 +344,14 @@ document.addEventListener(
       (e.target.matches('input,textarea,select') &&
         !e.target.closest('.cm-editor,.xterm') &&
         !e.key.startsWith('F')) ||
-      (e.target.closest('.xterm') && !(e.key.startsWith('F') || (e.ctrlKey && e.key === 'j')))
+      (e.target.closest('.xterm') && !(e.key.startsWith('F') || (e.ctrlKey && (e.key === 'j'||e.code==='Backquote'))))
     )
       return
     let key =
       (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') +
       (e.altKey ? 'Alt+' : '') +
       (e.shiftKey ? 'Shift+' : '') +
-      (e.code === 'Space' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key)
+      (e.code==='Backquote'?'`':e.code === 'Space' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key)
     const act = Object.keys(actions).find((k) => shortcut(k).toLowerCase() === key.toLowerCase())
     if (
       !act ||
@@ -1942,43 +1942,59 @@ if (native) {
     t.term.writeln(`\r\n\x1b[${q.code ? '31' : '90'}m进程已结束 · 退出码 ${q.code}\x1b[0m`)
   })
 }
-async function showPanel(id) {
-  let profile
-  if (id === 'shell') {
-    const cwd = root || ctx.home
-    profile = terminalPlan(p, cwd)
-    if (profile.external) return api('external', { ...profile, cwd, bin: dir(p.compiler) })
-    if (terms.shell?.running && terms.shell.profile !== JSON.stringify(profile)) {
-      if (!(await ask('切换终端？', null, '切换会终止当前终端会话及其中正在运行的程序。'))) return
-      await pty('shell', 'stop')
-      terms.shell.running = false
-    }
+let shellIndex=0,lastShell
+const shells=new Map()
+function shellBar(){
+ const bar=$('#terminalTabs')
+ bar.hidden=!shells.has(currentPanel)
+ bar.innerHTML=[...shells].map(([id,x])=>`<div class="shellTab ${id===currentPanel?'active':''}"><button data-term="${id}">${ic('SquareTerminal',14)} ${esc(base(x.tool))} · ${x.index}</button><button title="关闭终端" data-end="${id}">${ic('X',13)}</button></div>`).join('')+btn('newShell')
+ $$('[data-term]',bar).forEach(b=>b.onclick=()=>showPanel(b.dataset.term))
+ $$('[data-end]',bar).forEach(b=>b.onclick=async()=>{
+   const id=b.dataset.end,t=terms[id]
+   if(t?.running){
+    if(!await ask('关闭终端？',null,'该标签中的程序将停止。'))return
+    await pty(id,'stop')
+   }
+   t?.resize.disconnect();t?.term.dispose();delete terms[id];shells.delete(id);$('#'+id)?.remove()
+   if(lastShell===id)lastShell=[...shells.keys()].at(-1)
+   if(id===currentPanel){
+    if(lastShell)return showPanel(lastShell)
+    currentPanel='run';$('#bottom').hidden=true
+   }
+   shellBar()
+ })
+ $('.shellTab.active',bar)?.scrollIntoView({block:'nearest',inline:'nearest'})
+}
+async function showPanel(id){
+ if(id==='shell'||id==='newShell'){
+   const cwd=root||ctx.home
+   const profile=terminalPlan(p,cwd)
+   if(profile.external)return api('external',{...profile,cwd,bin:dir(p.compiler)})
+   if(id==='shell'&&lastShell&&shells.get(lastShell).key===JSON.stringify(profile))id=lastShell
+   else{
+    id='shell'+(++shellIndex)
+    shells.set(id,{...profile,key:JSON.stringify(profile),cwd,index:shellIndex})
+    const node=document.createElement('div')
+    node.id=id;node.className='panel console';$('#terminalTabs').after(node)
+   }
+ }
+ const profile=shells.get(id)
+ if(profile)lastShell=id
+ $('#bottom').hidden=false;currentPanel=id
+ $$('.panel').forEach(e=>e.hidden=e.id!==id)
+ $$('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===(profile?'shell':id)))
+ shellBar()
+ if(id==='run'||profile){
+  if(!terms[id]){
+   const {create}=await import('./console')
+   if(!$('#'+id))return
+   terms[id]??=create($('#'+id),p,data=>sendTerm(id,data),size=>{if(native&&terms[id]?.running)pty(id,'resize',size)})
   }
-  $('#bottom').hidden = false
-  currentPanel = id
-  $$('.panel').forEach((e) => (e.hidden = e.id !== id))
-  $$('[data-panel]').forEach((b) => b.classList.toggle('active', b.dataset.panel === id))
-  if (id === 'run' || id === 'shell') {
-    if (!terms[id]) {
-      const { create } = await import('./console')
-      terms[id] ??= create(
-        $('#' + id),
-        p,
-        (data) => sendTerm(id, data),
-        (size) => {
-          if (native && terms[id]?.running) pty(id, 'resize', size)
-        },
-      )
-    }
-    let t = terms[id]
-    t.fit.fit()
-    t.term.focus()
-    if (id === 'shell' && !t.running && native) {
-      t.profile = JSON.stringify(profile)
-      await launch(id, profile.tool, profile.args, root || ctx.home)
-    }
-    return t
-  }
+  const t=terms[id]
+  if(currentPanel===id){t.fit.fit();t.term.focus()}
+  if(profile&&!t.running&&native)await launch(id,profile.tool,profile.args,profile.cwd)
+  return t
+ }
 }
 async function launch(id, tool, args, cwd, debug = false) {
   const t = terms[id]
@@ -2416,11 +2432,11 @@ async function dispatch(id, info = {}) {
       return luogu()
     case 'refresh':
       return renderSide()
-    case 'shell':
-      return showPanel('shell')
+    case 'newShell':case 'shell':
+      return showPanel(id)
     case 'stop':
       aborted = true
-      if (native) await pty(currentPanel === 'shell' ? 'shell' : 'run', 'stop')
+      if (native) await pty(shells.has(currentPanel) ? currentPanel : 'run', 'stop')
       break
     case 'project':
       return newProject()

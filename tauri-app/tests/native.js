@@ -159,13 +159,18 @@ export async function smoke({
     p.terminalProfile = 'PowerShell'
     await dispatch('shell')
     await sleep(650)
-    await sendTerm('shell', 'Write-Output (20+22)\r')
+    await sendTerm('shell1', 'Write-Output (20+22)\r')
     const shellText = () => {
-      const b = terms.shell.term.buffer.active
+      const b = terms.shell1.term.buffer.active
       return Array.from({ length: b.length }, (_, i) => b.getLine(i).translateToString(true)).join('\n')
     }
     await until(() => shellText().includes('\n42'))
-    await sendTerm('shell', 'exit\r')
+    p.terminalProfile='CMD'
+    await dispatch('newShell')
+    await sendTerm('shell2','echo tab-two\r')
+    await until(()=>terms.shell2.running&&terms.shell1.running&&document.querySelectorAll('.shellTab').length===2)
+    await sendTerm('shell2','exit\r')
+    await sendTerm('shell1', 'exit\r')
     return 'ok'
   })
   p.model = 'fixture'
