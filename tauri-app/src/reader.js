@@ -30,7 +30,7 @@ export function render(body, source) {
       'thead',
       'tbody',
       'th',
-      'h3',
+      'h1','h2','h3','h4','h5','h6','hr','a',
       'sup',
       'sub',
       'del',

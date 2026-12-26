@@ -19,6 +19,7 @@ export const defaults = {
   extensions: [],
   defaultLang: 'cpp',
   templates: {
+    md:'# 新文档\n\n在这里开始写作。\n',
     cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}\n',
     c: '#include <stdio.h>\n\nint main(void) {\n    return 0;\n}\n',
     py: 'def main():\n    print("Hello, Super Dev!")\n\n\nif __name__ == "__main__":\n    main()\n',
@@ -171,7 +172,7 @@ export const groups = {
     'comment',
     'format',
   ],
-  view: ['视图', 'welcome', 'sidebar', 'panel', 'split', 'vertical', 'preview', 'palette', 'settings'],
+  view: ['视图', 'welcome', 'sidebar', 'panel', 'split', 'vertical', 'preview','fold','foldAll','unfoldAll', 'palette', 'settings'],
   projectMenu: ['项目', 'project', 'props', 'add', 'unload', '-', 'configure', 'cmakeBuild', 'tools'],
   runMenu: [
     '运行',
@@ -232,7 +233,7 @@ export const actions = {
   panel: ['PanelBottom', '切换面板', 'Ctrl+J'],
   split: ['Columns2', '向右分栏', 'Ctrl+\\'],
   vertical: ['Rows2', '向下分栏'],
-  preview: ['MonitorPlay', '网页预览'],
+  preview:['MonitorPlay','实时预览','Ctrl+Shift+V'], fold:['ChevronsUpDown','切换折叠','Ctrl+Shift+['],foldAll:['ChevronRight','全部折叠'],unfoldAll:['ChevronDown','全部展开'],
   palette: ['Command', '命令面板', 'Ctrl+Shift+P'],
   settings: ['Settings', '设置', 'Ctrl+,'],
   props: ['FileCog', '项目属性', 'Alt+P'],

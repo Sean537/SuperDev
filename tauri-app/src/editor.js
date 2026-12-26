@@ -2,7 +2,11 @@ import { basicSetup } from 'codemirror'
 import { EditorView, keymap, gutter, GutterMarker, WidgetType, Decoration } from '@codemirror/view'
 import { EditorState, Compartment, StateEffect, StateField, Prec } from '@codemirror/state'
 import { indentWithTab, undo, redo, indentMore, indentLess, toggleComment } from '@codemirror/commands'
-import { openSearchPanel, findNext } from '@codemirror/search'
+import {findNext} from '@codemirror/search'
+import {findPanel,showSearch} from './find'
+import {sticky} from './sticky'
+import {markdown} from '@codemirror/lang-markdown'
+import {foldAll,unfoldAll,toggleFold} from '@codemirror/language'
 import { snippetCompletion, startCompletion } from '@codemirror/autocomplete'
 import { indentUnit, syntaxHighlighting, HighlightStyle } from '@codemirror/language'
 import { tags as t } from '@lezer/highlight'
@@ -14,6 +18,7 @@ import { css } from '@codemirror/lang-css'
 import { json } from '@codemirror/lang-json'
 import { ext } from './icons'
 const languages = {
+  md:markdown, markdown,
   cpp,
   c,
   cc: cpp,
@@ -34,6 +39,9 @@ function c() {
   return cpp()
 }
 const highlight = HighlightStyle.define([
+ {tag:t.heading,color:'var(--accent)',fontWeight:'700'},
+ {tag:t.strong,fontWeight:'700'},{tag:t.emphasis,fontStyle:'italic'},{tag:[t.link,t.url],color:'var(--type)',textDecoration:'underline'},
+ {tag:t.monospace,color:'var(--string)'},
   { tag: [t.keyword, t.controlKeyword, t.modifier, t.operatorKeyword], color: 'var(--kw)' },
   { tag: [t.string, t.special(t.string), t.regexp, t.attributeValue], color: 'var(--string)' },
   { tag: [t.typeName, t.className, t.tagName, t.standard(t.variableName)], color: 'var(--type)' },
@@ -184,7 +192,7 @@ export function create(parent, doc, p, onChange = () => {}, action = () => {}) {
               },
             ]),
           ),
-          basicSetup,
+          findPanel, basicSetup, ...(parent.classList.contains('editor')?[sticky]:[]),
           syntaxHighlighting(highlight),
           settings.of(options(p)),
           ...(language
@@ -251,8 +259,7 @@ export function create(parent, doc, p, onChange = () => {}, action = () => {}) {
     ({
       undo,
       redo,
-      find: openSearchPanel,
-      replace: openSearchPanel,
+      find:v=>showSearch(v,false), replace:v=>showSearch(v,true),foldAll,unfoldAll,fold:toggleFold,
       next: findNext,
       comment: toggleComment,
       complete: startCompletion,

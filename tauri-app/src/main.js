@@ -355,7 +355,7 @@ document.addEventListener(
     const act = Object.keys(actions).find((k) => shortcut(k).toLowerCase() === key.toLowerCase())
     if (
       !act ||
-      (['undo', 'redo', 'copy', 'paste', 'cut', 'find', 'replace', 'comment'].includes(act) &&
+      (['undo', 'redo', 'copy', 'paste', 'cut', 'comment'].includes(act) &&
         e.target.closest('.cm-editor'))
     )
       return
@@ -435,14 +435,14 @@ async function display(i = 0, d = null, grab = true) {
   if (d.special) return d.render(node)
   let { create } = await code()
   if (g.active !== d || g.view) return
-  node.innerHTML = `<div class="crumb">${ic('Folder', 14)}${esc(base(dir(d.path)) || '未保存')} ${ic('ChevronRight', 14)}${fileIcon(d.name)}${esc(d.name)}<div class="grow"></div>${['html', 'htm'].includes(ext(d.name)) ? btn('preview', true) : ''}</div><div class="editor"></div>`
+  node.innerHTML = `<div class="crumb">${ic('Folder', 14)}${esc(base(dir(d.path)) || '未保存')} ${ic('ChevronRight', 14)}${fileIcon(d.name)}${esc(d.name)}<div class="grow"></div>${['md','markdown','html', 'htm'].includes(ext(d.name)) ? btn('preview', true) : ''}</div><div class="editor"></div>`
   g.view = create(
     $('.editor', node),
     d,
     p,
     () => {
       if (!$('[data-tab="' + d.id + '"] .dirty')) tabUI()
-      if (/\.(html?|css)$/i.test(d.name)) for (const g of sets) if (g.active?.preview) g.active.update?.()
+      if (/\.(html?|css|md|markdown)$/i.test(d.name)) for (const g of sets) if (g.active?.preview) g.active.update?.()
     },
     (kind, data) => {
       let index = sets.findIndex((x) => x.active === d)
@@ -2062,7 +2062,7 @@ async function build(mode) {
   let d = active()
   if (d?.special || !d) d = all().find((x) => !x.special)
   if (!d && !proj) return toast('请先打开代码文件')
-  if (d && ['html', 'htm'].includes(ext(d.name))) return preview(d)
+  if (d && ['md','markdown','html', 'htm'].includes(ext(d.name))) return preview(d)
   const suffix = ext(d?.name),
     script = suffix === 'py' || suffix === 'js'
   if (proj && !script) {
@@ -2168,14 +2168,18 @@ async function build(mode) {
   }
 }
 async function preview(d = active()) {
-  if (!d || !['html', 'htm'].includes(ext(d.name))) return toast('请打开 HTML 源文件')
+  if(!d||!['md','markdown','html','htm'].includes(ext(d.name)))return toast('请打开 Markdown 或 HTML 文件')
+ const markdown=['md','markdown'].includes(ext(d.name))
   let i = sets.findIndex((g) => g.docs.includes(d)),
     to = 1 - i
   let found = all().find((x) => x.preview === d.id)
   const render = async (node) => {
     node.innerHTML = `<div class="crumb">${ic('Globe')} ${esc(d.name)}<div class="grow"></div>实时预览<button title="刷新预览">${ic('RefreshCw')}</button></div><iframe sandbox="" referrerpolicy="no-referrer" title="预览"></iframe>`
     const frame = $('iframe', node)
+    const page=document.createElement('article')
+    if(markdown){page.className='paper markdown scroller';frame.replaceWith(page)}
     const refresh = async () => {
+      if(markdown){const {render}=await import('./reader');page.replaceChildren();render(page,d.text);return}
       let html = d.text
       if (d.path) {
         for (let [full, url] of html.matchAll(/<link\b[^>]*href=["']([^"']+\.css)["'][^>]*>/gi)) {
@@ -2296,7 +2300,7 @@ async function dispatch(id, info = {}) {
         `<div class="pad"><div class="languages">${Object.keys(p.templates)
           .map(
             (x) =>
-              `<button class="soft ${x === lang ? 'active' : ''}" data-new="${x}">${fileIcon('x.' + x)}${{ cpp: 'C++', c: 'C', py: 'Python', js: 'JavaScript', css: 'CSS', html: 'HTML' }[x]}</button>`,
+              `<button class="soft ${x === lang ? 'active' : ''}" data-new="${x}">${fileIcon('x.' + x)}${{ md:'Markdown',cpp: 'C++', c: 'C', py: 'Python', js: 'JavaScript', css: 'CSS', html: 'HTML' }[x]}</button>`,
           )
           .join(
             '',

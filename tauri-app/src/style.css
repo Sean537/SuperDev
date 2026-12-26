@@ -1884,3 +1884,12 @@ iframe {
   max-width: 68%;
 }
 .movingTab section.drop:after{background:transparent;border-width:1px}.movingTab .tab{transition:none}.movingTab .surface{pointer-events:none}.tab img,.tab svg,.tab span{pointer-events:none}.tab button svg{pointer-events:none}#aiStatus{color:var(--accent);font-weight:600}
+
+.cm-editor .findbar{padding:9px 12px;border:0;border-bottom:1px solid var(--border);font:13px/1.45 system-ui}
+.findRow,.findInput{display:flex;gap:5px;align-items:center}.findRow{flex-wrap:wrap}.findRow button{font-size:13px;padding:5px 7px;color:var(--muted)}
+.findInput{background:var(--bg);border:1px solid var(--border);border-radius:7px;flex:1;min-width:160px;padding:0 6px;gap:2px;color:var(--muted)}
+.findInput:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--wash)}.findInput input{min-width:35px;flex:1;height:32px;border:none;background:none;outline:0!important;font-size:14px;color:var(--text)}
+.findInput button{font:600 13px var(--font);padding:4px 6px}.findInput button.active{color:var(--accent)}.findInput [data-fn=wholeWord]{text-decoration:underline}.findRow .matches{font-size:12px;color:var(--muted)}.replaceRow{margin:7px 0 0 35px}.findRow [data-toggle].active svg{transform:rotate(90deg)}
+.scopeHeader{position:absolute;right:0;z-index:4;background:var(--bg);box-shadow:0 4px 8px #0002;overflow:hidden}.scopeHeader:empty{display:none}.scopeHeader button{display:block;font:var(--size)/var(--line) var(--font);text-align:left;white-space:pre;overflow:hidden;text-overflow:ellipsis;width:100%;padding:0 12px;border-radius:0;border-bottom:1px solid var(--divider)}
+.markdown.paper{flex:1;margin:0 auto;padding:24px 0;user-select:text}.markdown a{color:var(--accent)}.markdown.paper h1{font-size:1.8em}.cm-editor .cm-foldGutter{cursor:pointer;color:var(--accent)}
+
