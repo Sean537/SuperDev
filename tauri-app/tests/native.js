@@ -146,7 +146,9 @@ export async function smoke({
   })
   await run('luogu', async () => {
     await luogu()
-    await until(() => $('.paper h1') || ($('.paper') && !$('.loading')))
+    if(!$('.problemItem[data-pid]')) throw Error($('.paper').textContent)
+    $('#pid').value='P1001';$('#fetch').click()
+    await until(() => $('#useSample'))
     return [
       $('.paper').textContent.slice(0, 150),
       $('#cases').innerText,

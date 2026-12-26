@@ -1881,9 +1881,9 @@ function props() {
   }
 }
 async function luogu() {
-  let pid = p.pid || 'P1001'
+  let pid='',page=1,keyword='',version=0
   await special('洛谷', 'GraduationCap', async (node) => {
-    node.innerHTML = `<div class="problembar"><input id="pid" value="${esc(pid)}"><button class="primary" id="fetch">${ic('Download', 16)}获取题面</button><div class="grow"></div><button id="site">${ic('Globe')}原题</button><button id="discuss">${ic('GitPullRequest')}社区</button><button id="submit">${ic('ClipboardPaste')}复制并提交</button></div><div class="problem scroller"><div class="paper"></div></div>`
+    node.innerHTML = `<div class="problembar"><button id="problemList">${ic('BookOpen')}题库</button><input id="pid" placeholder="题号或关键词"><button class="primary" id="fetch">${ic('Download', 16)}搜索</button><div class="grow"></div><button id="site">${ic('Globe')}原题</button><button id="discuss">${ic('GitPullRequest')}社区</button><button id="submit">${ic('ClipboardPaste')}复制并提交</button></div><div class="problem scroller"><div class="paper"></div></div>`
     const paper = $('.paper', node),
       entry = $('#pid', node)
     const website = (url) => api('website', { url: 'https://www.luogu.com.cn/' + url })
@@ -1907,14 +1907,40 @@ async function luogu() {
           }),
       )
     }
+    const setMode=detail=>{
+      $('#submit',node).hidden=$('#site',node).hidden=!detail
+      paper.parentElement.scrollTop=0
+    }
+    const listing=async()=>{
+      const request=++version
+      setMode(false)
+      pid='';entry.value=keyword
+      paper.innerHTML='<div class="loading">正在加载洛谷题库…</div>'
+      try{
+        const {rows,count,perPage}=await api('problemList',{page,keyword})
+        if(request!==version||!paper.isConnected)return
+        const levels=['暂无评定','入门','普及−','普及 / 提高−','普及+ / 提高','提高+ / 省选−','省选 / NOI−','NOI / NOI+ / CTSC']
+        const total=Math.max(1,Math.ceil(count/(perPage||50)))
+        paper.innerHTML=`<div class="catalogHead"><h1>洛谷题库</h1><small>${esc(count)} 题</small><div class="grow"></div><button id="prevPage" ${page<=1?'disabled':''} aria-label="上一页">${ic('ChevronLeft')}</button>${page} / ${total}<button id="nextPage" ${page>=total?'disabled':''} aria-label="下一页">${ic('ChevronRight')}</button></div>
+        <div class="problemItem"><span>题号</span><span>题目</span><span>难度</span><span>通过率</span></div>${rows.map(item=>`<button class="problemItem" data-pid="${esc(item.pid)}"><b>${esc(item.pid)}</b><span>${esc(item.name)}</span><span>${esc(levels[item.difficulty]||'—')}</span><span>${item.submitted?(item.accepted*100/item.submitted).toFixed(1)+'%':'—'}</span></button>`).join('')||'<p>没有匹配的题目，请更换关键词。</p>'}`
+        $('#prevPage',paper).onclick=()=>{page--;listing()}
+        $('#nextPage',paper).onclick=()=>{page++;listing()}
+        for(const b of $$('[data-pid]',paper))b.onclick=()=>{entry.value=b.dataset.pid;fetch()}
+      }catch(e){if(request===version)paper.textContent='题库加载失败，请点击题库重试。 '+String(e)}
+    }
+    $('#problemList',node).onclick=listing
     const fetch = async () => {
-      pid = entry.value.trim().toUpperCase()
+      const query=entry.value.trim()
+      if(!/^[a-z]+\d+[\w]*$/i.test(query)){keyword=query;page=1;return listing()}
+      const request=++version
+      setMode(true)
+      pid = query.toUpperCase()
       if (!/^[A-Z0-9_]+$/.test(pid)) return toast('请输入题号', true)
       paper.innerHTML = '<div class="loading">正在获取 ' + esc(pid) + '…</div>'
       try {
         const requested = pid
         const [data, { render }] = await Promise.all([api('luogu', { id: pid }), import('./reader')])
-        if (requested !== pid || !paper.isConnected) return
+        if (request!==version||requested !== pid || !paper.isConnected) return
         p.pid = pid
         persist()
         const text = data.content || {}
@@ -1947,14 +1973,14 @@ async function luogu() {
           }
         }
       } catch (e) {
-        paper.textContent = String(e)
+        if(request===version)paper.textContent = String(e)
       }
     }
     $('#fetch', node).onclick = fetch
     entry.onkeydown = (e) => {
       if (e.key === 'Enter') fetch()
     }
-    fetch()
+    await listing()
   })
 }
 function importSamples(pairs) {
