@@ -24,6 +24,7 @@ pub fn releases(source: &str) -> Result<Value> {
 
 pub fn open(key: &str) -> Result<Value> {
     let url = match key {
+        "issues" => "https://github.com/Sean537/SuperDev/issues",
         "github" => "https://github.com/Sean537/SuperDev",
         "gitee" => "https://gitee.com/sean537/SuperDev",
         "GitHub" => "https://github.com/Sean537/SuperDev/releases",

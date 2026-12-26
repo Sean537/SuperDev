@@ -27,9 +27,11 @@ export async function help(id, { dialog, api, version, actions }) {
     const b = e.target.closest('[data-link]')
     if (b) api('helpLink', { key: b.dataset.link })
   })
-  if (links[id]) body.innerHTML = links[id].map(row).join('')
   if (id === 'about')
-    body.innerHTML = `<p>面向 C、C++、Python 和 Web 的桌面开发环境。</p><p>作者 Sean537 · 基于 Rust、Tauri、CodeMirror 和 xterm.js。第三方许可见程序目录的 licenses 文件夹。</p>${row(links.repos[0])}`
+    body.innerHTML=`<p>创意无限 · Creative Infinite.</p>
+    <h3>作者 · Sean537</h3>${links.contact.map(row).join('')}
+    <h3>开源仓库</h3>${links.repos.map(row).join('')}
+    <p><small>基于 Rust、Tauri、CodeMirror 和 xterm.js。第三方许可见程序目录的 licenses 文件夹。</small></p>`
   if (id !== 'updates') return
   body.innerHTML = '<p role="status">正在查询 GitHub 和 Gitee 的公开发行版…</p>'
   const results = await Promise.all(

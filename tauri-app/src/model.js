@@ -195,12 +195,11 @@ export const groups = {
   gitMenu: ['Git', 'git', 'init','-','gitFetch','gitPull','checkout','branchNew','remoteAdd','-', 'changes', 'commit'],
   aiMenu: ['AI', 'aiComplete', 'assistant', 'agent', '-', 'aiSettings'],
   toolsMenu: ['工具', 'tools', 'extensions', 'luogu', 'defaults', 'settings'],
-  helpMenu: ['帮助', 'about', 'contact', 'repos', '-', 'updates'],
+  helpMenu: ['帮助', 'about', 'issues', '-', 'updates'],
 }
 export const actions = {
   about: ['Info', '关于 Super Dev'],
-  contact: ['Share2', '联系作者'],
-  repos: ['GitBranch', '项目网址'],
+  issues: ['Bug', '报告问题'],
   updates: ['CloudDownload', '检查更新'],
   aiComplete: ['Sparkles', 'AI 代码补全', 'Ctrl+Alt+Space'],
   agent: ['Files', '文件 Agent', 'Ctrl+Alt+A'],

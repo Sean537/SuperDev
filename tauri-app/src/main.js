@@ -731,7 +731,7 @@ function welcome(node, i) {
  <div class="hero"><div class="heroArt"><svg viewBox="0 0 460 212" fill="none"><defs><linearGradient id="plane" x2="1" y2=".9"><stop stop-color="#6acaff" stop-opacity=".34"/><stop offset="1" stop-color="#2953fd" stop-opacity=".04"/></linearGradient><linearGradient id="stroke"><stop stop-color="#88e7ff"/><stop offset="1" stop-color="#3c60ef"/></linearGradient></defs>
  ${Array.from({ length: 5 }, (_, i) => `<path transform="translate(${i * 19} ${i * -8})" d="M89 136 Q74 126 93 115L217 48Q231 40 246 49L350 105Q365 114 346 125L219 193Q207 199 193 192Z" fill="url(#plane)" stroke="url(#stroke)" opacity="${0.16 + i * 0.14}"/>`).join('')}
  <path stroke="#7ddfff" opacity=".63" d="M5 121 137 51Q148 45 160 51L219 84 M292 143l61 33q11 6 21 0l80-44" stroke-dasharray="4 6"/><g fill="#8ee6ff"><circle cx="147" cy="48" r="3"/><circle cx="374" cy="176" r="3"/><circle cx="122" cy="159" r="3"/></g></svg><img src="/mark.svg"></div>
- <div class="heroText"><div class="eyebrow">SUPER DEV <span>${version}</span></div><h1>编辑进化</h1><p>从一行代码，到一个完整的项目。</p></div></div>
+ <div class="heroText"><div class="eyebrow">SUPER DEV <span>${version}</span></div><h1>创意无限</h1><p lang="en">Creative Infinite.</p></div></div>
  <div class="startCards">${[
    ['new', 'FilePlus2', '新建文件', 'C++ · Python · Web'],
    ['folder', 'FolderOpen', '打开文件夹', '浏览本地工作区'],
@@ -786,7 +786,7 @@ function setup(index = 0) {
     icon,
     `<div class="intro"><div class="stepdots">${steps.map((_, i) => `<button data-step="${i}" class="${i <= index ? 'filled' : ''}"></button>`).join('')}</div><h1>${title}</h1><p>${hint}</p>
  ${index === 0 ? themeCards() : index === 1 ? `<div class="field"><b>默认 C++ 编译器</b><select id="firstCompiler">${opt(p.compilers, p.compiler)}<option value="">暂不配置</option></select></div><div class="firstTools"><button id="browse" class="soft">${ic('FolderOpen')}手动选择</button>${btn('tools', true, 'soft')}</div>` : `<div class="guide">${['new', 'open', 'go', 'split', 'shell', 'settings'].map((k) => `<div>${ic(actions[k][0], 21)}${actions[k][1]} <kbd>${esc(shortcut(k))}</kbd></div>`).join('')}</div>`}
- ${index<2?`<button class="onlineTools soft" data-act="tools">${ic('CloudDownload')}在线下载编译器 <small>WinLibs GCC　·　LLVM-MinGW</small>${ic('ArrowRight')}</button>`:''}
+ ${index===1?`<button class="onlineTools soft" data-act="tools">${ic('CloudDownload')}在线下载编译器 <small>WinLibs GCC　·　LLVM-MinGW</small>${ic('ArrowRight')}</button>`:''}
  <div class="end"><button id="skip">跳过引导</button><div class="grow"></div>${index ? `<button data-step="${index - 1}">上一步</button>` : ''}<button class="primary" id="next">${index === 2 ? '进入工作区' : '下一步'} ${ic('ArrowRight')}</button></div></div>`,
     'wizard',
   )
@@ -2568,9 +2568,8 @@ async function dispatch(id, info = {}) {
       return setup()
     case 'tools':
       return tools()
+    case 'issues':return api('helpLink',{key:'issues'})
     case 'about':
-    case 'contact':
-    case 'repos':
     case 'updates':
       return (await import('./help')).help(id, { dialog, api, version, actions })
     case 'agent': {
