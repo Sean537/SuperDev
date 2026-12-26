@@ -48,6 +48,7 @@ try {
   assert.ok((await page.locator('#popup').boundingBox()).width < 215)
   await page.waitForSelector('#popup [data-act=issues]')
   await page.click('#popup [data-act=about]')
+  await page.waitForSelector('#helpBody [data-link]')
   assert.equal(await page.locator('#helpBody [data-link]').count(), 6)
   await shot('about')
   await page.getByText('wushaoquan666@outlook.com').waitFor()
