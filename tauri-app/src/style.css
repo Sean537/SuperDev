@@ -1707,3 +1707,4 @@ iframe {
 @media(max-width:1200px){.menurow .command{width:auto}.menurow .command span{display:none}.menurow [data-menu]{padding:5px 7px}}
 @media(max-width:1000px){.menurow .command{display:none}.windowButtons button{width:38px}}
 
+.dialog.help{width:min(520px,92vw)}.helpContent .product{display:flex;align-items:center;gap:15px;padding:6px 0 21px}.product h2{margin:0 0 5px}.urlRow{display:grid;grid-template-columns:84px 1fr 18px;width:100%;text-align:left;padding:13px 8px;border-top:1px solid var(--divider);font-size:14px}.urlRow span{color:var(--accent);overflow-wrap:anywhere}.helpContent small{overflow-wrap:anywhere}.helpContent p{line-height:1.8}

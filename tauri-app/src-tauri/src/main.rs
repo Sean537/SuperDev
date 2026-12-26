@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod assistant;
+mod help;
 mod language;
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use serde_json::{json, Value};
@@ -258,6 +259,8 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
                 json!({"endpoint":assistant::endpoint(),"model":assistant::model(),"home":path(&home()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).is_file()).collect::<Vec<_>>()}),
             )
         }
+        "helpLink"=>help::open(s("key")),
+        "releases"=>help::releases(s("source")),
         "suggest" => assistant::suggest(&a),
         "semantic" => language::query(a.clone()),
         "scan" => Ok(json!(scan())),

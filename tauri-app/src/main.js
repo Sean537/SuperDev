@@ -2322,6 +2322,8 @@ async function dispatch(id, info = {}) {
       return setup()
     case 'tools':
       return tools()
+    case 'about':case 'contact':case 'repos':case 'updates':
+      return (await import('./help')).help(id,{dialog,api,version,actions})
     case 'assistant':
       return assistant(d)
     case 'luogu':
