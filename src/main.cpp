@@ -87,6 +87,15 @@ Window::Window(){
     connect(standard,&QComboBox::currentTextChanged,this,[this](QString s){settings.setValue("std",s);});
     bar->addWidget(compiler);bar->addWidget(standard);
     bar->addAction(action(run,"编译","F9",[this]{build(0);}));
+    action(run,trUI("语法检查","Check syntax"),"Ctrl+F9",[this]{build(5);});
+    action(run,trUI("全部重新编译","Rebuild all"),"F4",[this]{build(0);});
+    action(run,trUI("运行参数…","Run arguments…"),{},[this]{
+        bool ok;
+        auto value=QInputDialog::getText(this,"Arguments","Command line",QLineEdit::Normal,project.file.isEmpty()?settings.value("arguments").toString():project.get("commandline"),&ok);
+        if(!ok)return;
+        if(project.file.isEmpty())settings.setValue("arguments",value);
+        else{project.data["project/commandline"]=value;auto err=project.save();if(!err.isEmpty())warn(err);}
+    });
     action(run,"运行","F10",[this]{build(1);});
     auto go=action(run,"▶  编译运行   F11","F11",[this]{build(2);});
     bar->addAction(go);bar->widgetForAction(go)->setObjectName("run");

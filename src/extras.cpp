@@ -1,6 +1,84 @@
 #include "window.h"
+#include <QtPrintSupport/QPrinter>
+#include <QtPrintSupport/QPrintDialog>
 void Window::extras(QMenu *file,QMenu *edit,QMenu *view){
     setAcceptDrops(true);
+    action(file,trUI("打印…","Print…"),"Ctrl+P",[this]{
+        QPrinter printer(QPrinter::HighResolution);QPrintDialog dlg(&printer,this);
+        if(dlg.exec())editor()->print(&printer);
+    });
+    action(file,trUI("导出 HTML…","Export HTML…"),{},[this]{
+        auto path=QFileDialog::getSaveFileName(this,"HTML",folder()+"/source.html","HTML (*.html)");
+        if(path.isEmpty())return;
+        auto doc=editor()->document();
+        QTextDocument dest;dest.setDefaultFont(editor()->font());dest.setPlainText(doc->toPlainText());
+        QTextCursor c(&dest);
+        for(auto b=doc->begin();b.isValid();b=b.next())for(auto format:b.layout()->formats()){
+            c.setPosition(b.position()+format.start);c.setPosition(b.position()+format.start+format.length,QTextCursor::KeepAnchor);
+            c.mergeCharFormat(format.format);
+        }
+        auto html=dest.toHtml().replace("<body ","<body bgcolor=\""+editor()->palette().base().color().name()+"\" text=\""+editor()->palette().text().color().name()+"\" ");
+        QSaveFile f(path);if(!f.open(QFile::WriteOnly)||f.write(html.toUtf8())<0||!f.commit())warn(f.errorString());
+    });
+    action(file,trUI("文件属性","File properties"),"Alt+Return",[this]{
+        auto e=editor();
+        QMessageBox::information(this,trUI("文件属性","File properties"),e->file+
+            QString("\nUTF-8  %1  ·  %2 lines  ·  %3 bytes\n%4").arg(e->crlf?"CRLF":"LF").arg(e->blockCount()).arg(e->toPlainText().toUtf8().size()).arg(QFileInfo(e->file).lastModified().toString(Qt::ISODate)));
+    });
+    action(file,trUI("退出","Exit"),"Ctrl+Q",[this]{close();});
+    for(auto name:QStringList{"撤销|Undo","重做|Redo","剪切|Cut","复制|Copy","粘贴|Paste","全选|Select All"}){
+        auto slot=name.section('|',1).toLower().remove(' ');if(slot=="selectall")slot="selectAll";
+        action(edit,name.section('|',english?1:0,english?1:0),{},[this,slot]{QMetaObject::invokeMethod(editor(),slot.toLatin1().constData());});
+    }
+    action(view,trUI("源文件 / 头文件切换","Switch header/source"),"Alt+O",[this]{
+        QFileInfo current(editor()->file);
+        auto options=current.suffix().startsWith('h')?QStringList{"cpp","cc","c","cxx"}:QStringList{"h","hpp","hh"};
+        for(auto ext:options){
+            auto path=current.absoluteDir().filePath(current.completeBaseName()+"."+ext);
+            if(QFileInfo::exists(path))return open(path);
+            for(auto f:project.units)if(QFileInfo(f).fileName()==QFileInfo(path).fileName())return open(f);
+        }
+        statusBar()->showMessage("未找到同名头文件或源文件",3000);
+    });
+    action(view,trUI("待办事项","TODO list"),"Ctrl+Alt+T",[this]{
+        outline->clear();
+        for(auto file:projectSources()){
+            auto source=textFile(file);
+            for(int i=0;i<tabs->count();i++)if(editor(i)->file==file)source=editor(i)->toPlainText();
+            int n=0;
+            for(auto line:source.split('\n')){
+                n++;if(!line.contains(QRegularExpression("\\b(TODO|FIXME|HACK)\\b")))continue;
+                auto item=new QTreeWidgetItem(outline,QStringList{QFileInfo(file).fileName()+":"+QString::number(n)+"  "+line.trimmed()});
+                item->setData(0,Qt::UserRole,file);item->setData(0,Qt::UserRole+1,n);item->setToolTip(0,line);
+            }
+        }
+        side->setCurrentWidget(outline);side->show();
+    });
+    action(view,trUI("折叠当前代码块","Fold block"),"Ctrl+Shift+[",[this]{
+        auto doc=editor()->document();auto start=editor()->textCursor().block();
+        while(start.isValid()&&!start.text().contains('{'))start=start.previous();
+        if(!start.isValid())return;
+        int depth=0;
+        for(auto b=start;b.isValid();b=b.next()){
+            auto t=b.text().section("//",0,0);depth+=t.count('{')-t.count('}');
+            if(depth<=0){
+                for(auto row=start.next();row.isValid()&&row.blockNumber()<b.blockNumber();row=row.next()){
+                    row.setVisible(false);row.setLineCount(0);
+                }
+                doc->markContentsDirty(0,doc->characterCount());editor()->setTextCursor(QTextCursor(start));break;
+            }
+        }
+    });
+    action(view,trUI("展开所有代码块","Unfold all"),"Ctrl+Shift+]",[this]{
+        auto doc=editor()->document();
+        for(auto b=doc->begin();b.isValid();b=b.next()){b.setVisible(true);b.setLineCount(1);}
+        doc->markContentsDirty(0,doc->characterCount());
+    });
+    action(view,trUI("状态栏","Status bar"),{},[this]{statusBar()->setVisible(statusBar()->isHidden());});
+    action(view,trUI("切换分栏方向","Rotate split"),{},[this]{
+        if(!mirror||mirror->isHidden())splitEditor();
+        split->setOrientation(split->orientation()==Qt::Horizontal?Qt::Vertical:Qt::Horizontal);
+    });
     auto recent=file->addMenu(trUI("最近打开","Recent files"));
     connect(recent,&QMenu::aboutToShow,this,[this,recent]{
         recent->clear();

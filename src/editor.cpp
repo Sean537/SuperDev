@@ -70,6 +70,7 @@ bool Editor::eventFilter(QObject* o,QEvent* e){
         QPainter p(gutter);
         p.setPen(QColor("#73859c"));
         for(auto b=firstVisibleBlock();b.isValid();b=b.next()){
+            if(!b.isVisible())continue;
             int y=blockBoundingGeometry(b).translated(contentOffset()).top();
             if(y>height()) break;
             if(points.contains(b.blockNumber()+1)){

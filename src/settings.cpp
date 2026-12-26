@@ -104,6 +104,7 @@ void Window::settingsPage(int index){
     combo(trUI("旧项目原编码","Legacy encoding"),"codec",{"GB18030","Big5","Windows-1252","Shift_JIS","System"},"GB18030");
     check(trUI("打开项目时备份并转为 UTF-8","Back up and convert projects to UTF-8"),"migrate");
     check(trUI("独立运行窗口","Separate console"),"external",false);
+    line(trUI("单文件运行参数","Arguments"),"arguments");
     number(trUI("样例超时（秒）","Sample timeout (s)"),"limit",5,1,300);
 #ifdef Q_OS_WIN
     line("Shell","shell",qEnvironmentVariable("COMSPEC","cmd.exe"));

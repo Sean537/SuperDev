@@ -9,6 +9,7 @@ void Window::build(int mode){
     if(p.file.isEmpty()){
         if(editor()->file.isEmpty()&&!save(editor()))return;
         p.parse(editor()->file);
+        p.data["project/commandline"]=settings.value("arguments").toString();
     }
     if(mode!=1&&!saveAll())return;
     p.data["project/cstandard"]=settings.value("cstd","gnu17").toString();
@@ -18,6 +19,15 @@ void Window::build(int mode){
     QString out;
     auto err=p.plan(compiler->currentData().toString(),standard->currentText(),steps,out,mode==3);
     if(!err.isEmpty())return warn(err);
+    if(mode==5){
+        QList<Step> checks;
+        for(auto step:steps)if(step.args.contains("-c")){
+            auto idx=step.args.lastIndexOf("-o");if(idx>=0)step.args.remove(idx,2);
+            step.args.replace(step.args.indexOf("-c"),"-fsyntax-only");checks<<step;
+        }
+        if(checks.isEmpty())return warn("当前项目没有可检查的源文件");
+        return start(p.root,checks);
+    }
     if(mode==1)steps.clear();
     if(mode==4&&p.get("type","1")!="1")return warn("请使用控制台项目测试样例");
     if(mode&&p.get("type").toInt()<2){
