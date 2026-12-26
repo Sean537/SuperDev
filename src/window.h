@@ -1,6 +1,7 @@
 #pragma once
 #include "editor.h"
 #include "build.h"
+#include "terminal.h"
 
 class Window : public QMainWindow {
     QString home=QCoreApplication::applicationDirPath(),config=home+"/config/";
@@ -8,10 +9,50 @@ class Window : public QMainWindow {
     QTabWidget *tabs=new QTabWidget,*bottom=new QTabWidget;
     QTreeWidget *tree=new QTreeWidget;
     QComboBox *compiler=new QComboBox,*standard=new QComboBox;
-    QPlainTextEdit *log=new QPlainTextEdit;
-    QLineEdit *input=new QLineEdit;
     QLabel *position=new QLabel;
     QProcess job;
+    Terminal *log=new Terminal(&job);
+    QSplitter *split=new QSplitter;
+    QStackedWidget *side=new QStackedWidget;
+    QTreeWidget *outline=new QTreeWidget,*history=new QTreeWidget,*debugTree=new QTreeWidget;
+    QLineEdit *projectSearch=new QLineEdit;
+    QPlainTextEdit *mirror=nullptr;
+    QWidget *browserPanel=nullptr;
+    QTimer autoSave;
+    bool english=settings.value("lang","简体中文").toString()=="English";
+    QString trUI(QString zh,QString en)const{return english?en:zh;}
+    QString workspace;
+    QString sessionKey;
+    void setupWorkspace(QMenu *view,QMenu *run);
+    void splitEditor();
+    void gitTree();
+    void debugStep(QString cmd);
+    void symbols();
+    void navigate(Editor*,bool);
+    void projectOptions();
+    void applySettings();
+    void settingsPage(int index=0);
+    void configureCompiler(QString path);
+    void loadSamples(QJsonArray data);
+    void web(QString url);
+    QString defaultText()const;
+    void translateUi(QWidget*);
+    void updateProblems(QString text);
+    void setWorkspace(QString path);
+    void setupFileTree();
+    void onDebugOutput(QString text);
+    QStringList projectSources() const;
+    QTreeWidget *problems=new QTreeWidget;
+    QTimer parseTimer;
+    QIcon glyph(QString key,QString color={}) const;
+    void updateMirror();
+    QStringList symbolIndex;
+    void showFirstRun();
+    void configureEditor(Editor*);
+    void toggleBreakpoint(Editor*,int);
+    QStringList watches;
+    QString debugBuffer;
+    QHash<QString,QSet<int>> breakpoints;
     QQueue<Step> queue;
     Project project;
     QString sourceTemplate;
@@ -51,6 +92,7 @@ class Window : public QMainWindow {
     void warn(QString s){QMessageBox::warning(this,"Super Dev",s);}
     QString folder() const{
         if(!project.file.isEmpty()) return project.root;
+        if(!workspace.isEmpty())return workspace;
         return editor()&&!editor()->file.isEmpty()?QFileInfo(editor()->file).absolutePath():QDir::homePath();
     }
     QString textFile(QString path){

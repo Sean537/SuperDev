@@ -113,17 +113,12 @@ Window::Window(){
     auto layout=new QVBoxLayout(console);layout->setContentsMargins(6,0,6,4);
     log->setReadOnly(true);log->setMaximumBlockCount(10000);
     log->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    input->setPlaceholderText("输入程序数据或终端命令，回车发送");
-    layout->addWidget(log);layout->addWidget(input);
+    layout->addWidget(log);
     bottom->addTab(console,"输出  /  终端");
     samples();
     action(run,"测试当前样例","Ctrl+F11",[this]{build(4);});
     action(run,"发送输入结束符","Ctrl+D",[this]{job.closeWriteChannel();});
     statusBar()->addPermanentWidget(position);
-    connect(input,&QLineEdit::returnPressed,this,[this]{
-        if(job.state()!=QProcess::Running)return;
-        auto line=input->text()+"\n";job.write(line.toUtf8());print(line);input->clear();
-    });
     job.setProcessChannelMode(QProcess::MergedChannels);
     connect(&job,&QProcess::readyRead,this,[this]{
         auto bytes=job.readAll();
@@ -131,7 +126,9 @@ Window::Window(){
             actual+=bytes;
             if(actual.size()>1024*1024){job.kill();return;}
         }
-        print(bytes.isValidUtf8()?QString::fromUtf8(bytes):QString::fromLocal8Bit(bytes));
+        auto text=bytes.isValidUtf8()?QString::fromUtf8(bytes):QString::fromLocal8Bit(bytes);
+        print(text);
+        if(QFileInfo(job.program()).fileName().startsWith("gdb"))onDebugOutput(text);
     });
     connect(&job,&QProcess::errorOccurred,this,[this](auto err){
         if(err==QProcess::FailedToStart){queue.clear();judging=false;limit.stop();print(job.errorString()+"\n");}
@@ -143,6 +140,7 @@ Window::Window(){
             bool ok=!code&&status==QProcess::NormalExit&&normalize(QString::fromUtf8(actual))==normalize(answer);
             print(ok?"\n✓ 样例通过":"\n× 样例未通过，期望输出\n"+answer);
         }
+        if(!judging)updateProblems(log->toPlainText());
         if(code||status==QProcess::CrashExit) queue.clear();
         if(queue.isEmpty()) print(QString("\n[进程结束，退出码 %1]\n").arg(code));
         else next();
