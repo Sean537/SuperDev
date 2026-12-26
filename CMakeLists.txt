@@ -34,3 +34,6 @@ if(BUILD_TESTING)
   target_link_libraries(build_test PRIVATE Qt6::Core)
   add_test(NAME dev_project COMMAND build_test "${CMAKE_CURRENT_SOURCE_DIR}/devcpp_source_code/Source/Tests/Project/TestProject.dev")
 endif()
+
+add_executable(devhost src/devhost.cpp src/build.cpp src/project.cpp)
+target_link_libraries(devhost PRIVATE Qt6::Core)

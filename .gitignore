@@ -10,3 +10,8 @@
 /tauri-app/src-tauri/target/
 /tauri-app/src-tauri/gen/
 /tauri-app/public/templates/
+
+/tauri-app/src-tauri/icons/ios/
+/tauri-app/src-tauri/icons/android/
+/tauri-app/src-tauri/icons/Square*.png
+/tauri-app/src-tauri/icons/StoreLogo.png
