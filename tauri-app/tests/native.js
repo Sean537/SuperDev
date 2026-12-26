@@ -16,6 +16,14 @@ export async function smoke({api,ctx,p,open,build,terms,sendTerm,renderSide,luog
    await build('go');await sleep(600);await sendTerm('run','21 22\r')
    await until(()=>!terms.run.running);await sleep(250);return termText()
  })
+ await run('gdb',async()=>{
+   active().points.add(7)
+   await build('debug')
+   try{
+    await until(()=>termText().includes('(gdb)'))
+    return termText().slice(-450)
+   }finally{await sendTerm('run','quit\r')}
+ })
  await run('git',async()=>{await renderSide('git');return document.querySelectorAll('#history svg').length})
  await run('python',async()=>{
    await open(home+'/ansi.py');await build('go')
@@ -27,6 +35,6 @@ export async function smoke({api,ctx,p,open,build,terms,sendTerm,renderSide,luog
    return {fg,cursor,text:termText()}
  })
  await run('preview',async()=>{await open(home+'/web.html');await dispatch('preview');return $('iframe').srcdoc})
- await run('luogu',async()=>{await luogu();await until(()=>$('.paper h1')||$('.paper')&&!$('.loading'));return [$('.paper').textContent.slice(0,150),$('#cases').innerText]})
+ await run('luogu',async()=>{await luogu();await until(()=>$('.paper h1')||$('.paper')&&!$('.loading'));return [$('.paper').textContent.slice(0,150),$('#cases').innerText,document.querySelectorAll('.katex').length]})
  await note('done',true)
 }

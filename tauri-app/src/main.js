@@ -631,7 +631,9 @@ async function luogu(){
     if(!/^[A-Z0-9_]+$/.test(pid))return toast('请输入题号',true)
     paper.innerHTML='<div class="loading">正在获取 '+esc(pid)+'…</div>'
     try{
-      const [data,{marked},{default:purify}]=await Promise.all([api('luogu',{id:pid}),import('marked'),import('dompurify')])
+      const requested=pid
+      const [data,{render}]=await Promise.all([api('luogu',{id:pid}),import('./reader')])
+      if(requested!==pid||!paper.isConnected)return
       p.pid=pid;persist()
       const text=data.content||{}
       paper.innerHTML=`<span class="badge">${esc(data.pid)}</span><h1>${esc(data.name)}</h1><div class="metadata">${ic('CheckCircle2')} ${esc(data.totalAccepted)} 次通过　 ${ic('ScrollText')} ${esc(data.totalSubmit)} 次提交</div>`
@@ -639,8 +641,8 @@ async function luogu(){
        if(key==='samples'){
         if(data.samples?.length)paper.insertAdjacentHTML('beforeend',`<h2>测试样例</h2>${data.samples.map(([a,b],i)=>`<div class="samplePair"><div><b>输入 ${i+1}</b><pre>${esc(a)}</pre></div><div><b>输出 ${i+1}</b><pre>${esc(b)}</pre></div></div>`).join('')}<button id="useSample" class="soft">${ic('TestTube2')}导入样例测试</button>`)
        }else if(text[key]){
-         const md=purify.sanitize(marked.parse(text[key]),{ALLOWED_TAGS:['p','br','strong','em','ul','li','ol','pre','code','blockquote','table','td','tr','thead','tbody','th','h3','sup','sub','del'],ALLOWED_ATTR:[]})
-         paper.insertAdjacentHTML('beforeend',`<h2>${title}</h2>${md}`)
+         paper.insertAdjacentHTML('beforeend',`<h2>${title}</h2>`)
+         render(paper,text[key])
        }
       }
       const load=$('#useSample',paper)
