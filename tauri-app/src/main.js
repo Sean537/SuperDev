@@ -1411,10 +1411,14 @@ async function gitPanel(body) {
   }
   let [head, ...rows] = status.trimEnd().split(/\r?\n/)
   if (!body.isConnected) return
+  const remotes=(await git('remote')).trim().split(/\r?\n/).filter(Boolean)
   const repo = (await git('rev-parse', '--show-toplevel')).trim().replaceAll('\\', '/')
   if (!body.isConnected) return
   $('#branch').textContent = head.slice(3).split('...')[0]
-  body.innerHTML = `<div class="gitBranch">${ic('GitBranch', 18)}${esc($('#branch').textContent)}</div><input id="message" placeholder="提交说明"><button class="primary" data-act="commit">${ic('Check')}提交已暂存更改</button>
+  body.innerHTML = `<button class="gitBranch" data-act="checkout" title="签出分支">${ic('GitBranch', 18)}${esc($('#branch').textContent)}${ic('ChevronDown')}</button>
+ <div class="gitTools">${['gitFetch','gitPull','branchNew','remoteAdd'].map(id=>btn(id,true)).join('')}</div>
+ ${remotes.length?`<details><summary>远程仓库 · ${remotes.length}</summary>${remotes.map(name=>`<div class="treeRow">${ic('Globe',15)}${esc(name)}</div>`).join('')}</details>`:''}
+ <input id="message" placeholder="提交说明"><button class="primary" data-act="commit">${ic('Check')}提交已暂存更改</button>
  <details open><summary>文件变更 · ${rows.length}</summary><div id="status"></div></details><details open><summary>提交历史</summary><div id="history"></div></details>`
   for (let row of rows) {
     let file = row.slice(3).split(' -> ').pop().replace(/^"|"$/g, ''),
@@ -2647,6 +2651,29 @@ async function dispatch(id, info = {}) {
       return api('reveal', { path: info.folder || dir(path) || root })
     case 'copyPath':
       return navigator.clipboard.writeText(path || root)
+    case 'gitFetch':case 'gitPull':case 'checkout':case 'branchNew':case 'remoteAdd':{
+     if(!root)return toast('请先打开仓库')
+     const refresh=async()=>{
+      for(const doc of all()){
+       if(!doc.path||doc.dirty||!doc.path.startsWith(root+'/'))continue
+       if(!await api('exists',{path:doc.path})){
+        if(!doc.dirty)await closeDoc(doc)
+        continue
+       }
+       const data=await read(doc.path)
+       if(doc.dirty||!all().includes(doc))continue
+       const text=data.text.replaceAll('\r\n','\n')
+       if(doc.text===text&&data.crlf===doc.crlf&&data.bom===doc.bom)continue
+       const i=sets.findIndex(g=>g.active===doc)
+       if(i>=0)release(i)
+       Object.assign(doc,data,{text,state:null})
+       if(i>=0)await display(i,doc,false)
+      }
+      tabUI()
+     }
+     const {gitAction}=await import('./gitActions')
+     return gitAction(id,{git,ask,dialog,dismiss,dirty:()=>all().some(doc=>doc.dirty&&doc.path?.startsWith(root+'/')),refresh,log,renderSide,root,currentRoot:()=>root})
+    }
     case 'init':
       if (!root) return toast('请先打开文件夹')
       await git('init')

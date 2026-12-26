@@ -1904,3 +1904,4 @@ iframe {
 .problemItem span:nth-child(3),div.problemItem{font-size:13px;color:var(--muted)}
 .problembar #pid{width:160px}
 @media(max-width:900px){.problemItem{grid-template-columns:64px 1fr 55px}.problemItem span:nth-child(3){display:none}}
+.gitTools{display:grid;grid-template-columns:repeat(auto-fit,minmax(103px,1fr));gap:3px;margin:4px 0 10px}.gitTools button{justify-content:flex-start;font-size:12px;background:var(--sub);padding:6px 4px;gap:4px}.gitTools button:hover{background:var(--wash)}.gitTools svg{color:var(--accent);width:15px}.branches{max-height:45vh;margin-top:10px}.branches small{margin-left:auto;color:var(--muted)}
