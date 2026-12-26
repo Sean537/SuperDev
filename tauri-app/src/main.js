@@ -1,4 +1,5 @@
 import './style.css'
+import {profiles,terminalPlan} from './terminalProfile'
 import {version} from '../package.json'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
@@ -20,6 +21,8 @@ const ctx = await api('init')
 const p = Object.assign(structuredClone(defaults), ctx.prefs)
 p.endpoint ||= ctx.endpoint || 'https://api.openai.com/v1/chat/completions'
 p.model ||= ctx.model || 'gpt-4.1-mini'
+p.terminalProfile ||= ({'cmd.exe':'CMD','powershell.exe':'PowerShell','pwsh.exe':'PowerShell 7'})[p.shell]||'自定义'
+p.shellArgs ||= '[]'
 p.templates = { ...defaults.templates, ...p.templates }
 function detect() {
   const find = (re) => ctx.tools.find((t) => re.test(base(t)))
@@ -850,7 +853,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
       field('format', '格式化工具', '使用 clang-format。', 'path')
   if (page === 'runtime')
     fields.innerHTML =
-      ['python', 'node', 'git', 'cmake', 'shell']
+      ['python', 'node', 'git', 'cmake']
         .map((k, i) =>
           field(
             k,
@@ -867,10 +870,12 @@ async function settings(page = 'look', lang = p.defaultLang) {
         )
         .join('') + field('termSize', '终端字号', '设置字符大小。', 'number')
   if (page === 'runtime')
-    fields.innerHTML += field(
+    fields.innerHTML += field('terminalProfile','默认终端','CMD 和 PowerShell 在内置面板运行。Windows Terminal 打开独立窗口。','select',profiles)+
+     (p.terminalProfile==='自定义'?field('shell','终端程序','选择 Shell 或外部模拟器的可执行文件。','path')+field('shellArgs','启动参数','按顺序传入，例如 ["-NoLogo"]。')+field('shellExternal','使用独立模拟器','独立运行时会把程序路径和参数追加到启动参数之后。','check'):'')+
+     field(
       'external',
       'F11 使用独立终端',
-      '仅 Windows，程序结束时窗口自动关闭。关闭后使用内置终端。',
+      '仅 Windows。使用 Windows Terminal、自定义模拟器或系统控制台。',
       'check',
     )
   if (page === 'compiler')
@@ -952,6 +957,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
           b.value = v
         }
         p[k] = v
+        if(k==='terminalProfile'){persist();return settings('runtime')}
         if (k === 'compiler' && v && !p.compilers.includes(v)) p.compilers.push(v)
         persist()
         theme()
@@ -1896,6 +1902,17 @@ if (native) {
   })
 }
 async function showPanel(id) {
+  let profile
+  if(id==='shell'){
+    const cwd=root||ctx.home
+    profile=terminalPlan(p,cwd)
+    if(profile.external)return api('external',{...profile,cwd,bin:dir(p.compiler)})
+    if(terms.shell?.running && terms.shell.profile!==JSON.stringify(profile)){
+      if(!await ask('切换终端？',null,'切换会终止当前终端会话及其中正在运行的程序。'))return
+      await pty('shell','stop')
+      terms.shell.running=false
+    }
+  }
   $('#bottom').hidden = false
   currentPanel = id
   $$('.panel').forEach((e) => (e.hidden = e.id !== id))
@@ -1915,7 +1932,10 @@ async function showPanel(id) {
     let t = terms[id]
     t.fit.fit()
     t.term.focus()
-    if (id === 'shell' && !t.running && native) await launch(id, p.shell, [], root || ctx.home)
+    if(id==='shell'&&!t.running&&native){
+      t.profile=JSON.stringify(profile)
+      await launch(id,profile.tool,profile.args,root||ctx.home)
+    }
     return t
   }
 }
@@ -2097,7 +2117,7 @@ async function build(mode) {
     }
     if (mode === 'external' || (mode === 'go' && p.external)) {
       if (!navigator.userAgent.includes('Windows')) throw Error('独立终端目前仅支持 Windows')
-      return await api('external', { tool, args, cwd, bin: dir(p.compiler) })
+      return await api('external',{...terminalPlan(p,cwd,{tool,args}),cwd,bin:dir(p.compiler)})
     }
     await showPanel('run')
     await launch('run', tool, args, cwd, mode === 'debug')
