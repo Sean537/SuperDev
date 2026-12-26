@@ -120,7 +120,7 @@ void Window::gitTree(){
     }
 }
 void Window::setupWorkspace(QMenu* view,QMenu* run){
-    auto nav=new QToolBar;addToolBar(Qt::LeftToolBarArea,nav);nav->setMovable(false);nav->setObjectName("rail");nav->setIconSize({23,23});
+    auto nav=new QToolBar;addToolBar(Qt::LeftToolBarArea,nav);nav->setMovable(false);nav->setObjectName("activityBar");nav->setIconSize({23,23});
     auto links=new QActionGroup(this);
     auto button=[&](QString icon,QString label,std::function<void()> fn,bool check=false){
         auto a=nav->addAction(glyph(icon),label);a->setObjectName("icon-"+icon);

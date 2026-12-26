@@ -9,6 +9,13 @@ function Copy-ReleaseTree($source,$target) {
     robocopy $source $target /E /MT:8 /NP /NFL /NDL /NJH /NJS
     if($LASTEXITCODE -ge 8){throw "Copy failed: $source"}
 }
+New-Item -ItemType Directory -Path build-release/web -Force | Out-Null
+if(!(Test-Path build-release/webview.zip)){
+    Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg' -OutFile build-release/webview.zip
+}
+if((Get-FileHash build-release/webview.zip).Hash -ne 'EF128016DD1E51C59178C827ED5B8AA3322C57AFA8675D930F8109505542AD74'){throw "Invalid WebView2 SDK"}
+tar.exe -xf build-release/webview.zip -C build-release/web build/native/include/WebView2.h build/native/x64/WebView2Loader.dll LICENSE.txt
+Assert-BuildStep
 cmake -S . -B build-release -GNinja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$qt"
 Assert-BuildStep
 cmake --build build-release -j4

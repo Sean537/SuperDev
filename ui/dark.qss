@@ -3,10 +3,10 @@ QMainWindow, QSplitter::handle { background:#border; }
 QSplitter::handle { width:2px; height:2px; }
 QMenuBar, QToolBar { border:0; spacing:4px; padding:3px 6px; }
 QToolBar { border-bottom:1px solid #border; }
-QToolBar#rail { background:#rail; border-right:1px solid #border;padding:4px 2px;spacing:3px; }
-QToolBar#rail QToolButton { background:transparent; padding:10px 11px; border:0; border-left:3px solid transparent;border-radius:0; }
-QToolBar#rail QToolButton:checked { background:#hover;border-left-color:#accent; }
-QToolBar#rail QToolButton:hover { background:#hover; }
+QToolBar#activityBar { background:#rail; border-right:1px solid #border;padding:4px 2px;spacing:3px; }
+QToolBar#activityBar QToolButton { background:transparent; padding:10px 11px; border:0; border-left:3px solid transparent;border-radius:0; }
+QToolBar#activityBar QToolButton:checked { background:#hover;border-left-color:#accent; }
+QToolBar#activityBar QToolButton:hover { background:#hover; }
 QMenu {border:1px solid #border; padding:5px;}
 QMenuBar::item { padding:5px 10px; }
 QMenu::item { padding:6px 28px; }

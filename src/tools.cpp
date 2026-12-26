@@ -56,19 +56,6 @@ void Window::tools(){
         });
     }
 }
-void Window::problem(){
-    auto id=QInputDialog::getText(this,"洛谷","题号",QLineEdit::Normal,"P1001").trimmed().toUpper();
-    if(!QRegularExpression("^[A-Z0-9_]+$").match(id).hasMatch())return;
-    QUrl url("https://www.luogu.com.cn/problem/"+id);
-#if defined(HAVE_WEBVIEW) && (QT_FEATURE_webview_webview2_plugin == 1 || QT_FEATURE_webview_webengine_plugin == 1 || QT_FEATURE_webview_darwin_plugin == 1)
-    auto web=new QWebView;
-    auto container=QWidget::createWindowContainer(web);
-    container->setAttribute(Qt::WA_DeleteOnClose);
-    container->resize(900,720);container->show();web->setUrl(url);
-#else
-    QDesktopServices::openUrl(url);
-#endif
-}
 void Window::agent(){
     QString endpoint=settings.value("endpoint",qEnvironmentVariable("SUPERDEV_AI_URL","https://api.openai.com/v1/chat/completions")).toString();
     QString key=sessionKey.isEmpty()?qEnvironmentVariable("SUPERDEV_AI_KEY"):sessionKey;

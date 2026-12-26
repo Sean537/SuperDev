@@ -15,7 +15,7 @@ void Window::samples(){
     expected->setPlaceholderText("预期输出");
     bottom->addTab(page,"样例测试");
     limit.setSingleShot(true);
-    connect(&limit,&QTimer::timeout,this,[this]{print("\n超时（5 秒）\n");job.kill();});
+    connect(&limit,&QTimer::timeout,this,[this]{print("\n超时\n");job.kill();});
     connect(run,&QPushButton::clicked,this,[this]{build(4);});
     connect(cases,&QComboBox::currentIndexChanged,this,[this](int i){
         if(i<0)return;
@@ -30,6 +30,11 @@ void Window::samples(){
         auto data=obj.value("tests").toArray();
         if(data.isEmpty())data=obj.value("samples").toArray();
         if(data.isEmpty())data=obj.value("currentData").toObject().value("problem").toObject().value("samples").toArray();
+        if(data.isEmpty())data=obj.value("data").toObject().value("problem").toObject().value("samples").toArray();
+        loadSamples(data);
+    });
+}
+void Window::loadSamples(QJsonArray data){
         QList<QStringList> pairs;
         for(auto entry:data){
             auto a=entry.toArray();
@@ -40,5 +45,4 @@ void Window::samples(){
         if(pairs.isEmpty())return warn("没有找到有效样例");
         cases->clear();
         for(auto pair:pairs)cases->addItem(QString("样例 %1").arg(cases->count()+1),pair);
-    });
 }
