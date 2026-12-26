@@ -41,8 +41,6 @@ export async function smoke({
       .join('\n')
       .trim()
   }
-  p.compiler = 'H:/Qt/Tools/mingw1510_64/bin/g++.exe'
-  p.python = 'C:/Python314/python.exe'
   await run('project', async () => {
     await open(home + '/sum.dev')
     return active().name
@@ -142,6 +140,58 @@ export async function smoke({
       $('#cases').innerText,
       document.querySelectorAll('.katex').length,
     ]
+  })
+  await run('updates',async()=>{
+   await dispatch('updates')
+   const text=$('#helpBody').textContent
+   $('[data-dismiss]').click()
+   return text
+  })
+  await run('window',async()=>{
+   const initial=$('#winMax').title
+   $('#winMax').click()
+   await until(()=>$('#winMax').title!==initial)
+   $('#winMax').click()
+   await until(()=>$('#winMax').title===initial)
+   return 'ok'
+  })
+  await run('powershell',async()=>{
+   p.terminalProfile='PowerShell'
+   await dispatch('shell')
+   await sleep(650)
+   await sendTerm('shell','Write-Output (20+22)\r')
+   const shellText=()=>{const b=terms.shell.term.buffer.active;return Array.from({length:b.length},(_,i)=>b.getLine(i).translateToString(true)).join('\n')}
+   await until(()=>shellText().includes('\n42'))
+   await sendTerm('shell','exit\r')
+   return 'ok'
+  })
+  p.model='fixture'
+  p.endpoint='http://127.0.0.1:15783/v1/chat/completions'
+  await run('inline',async()=>{
+   await open(home+'/agent-demo.cpp')
+   const request=dispatch('aiComplete')
+   await until(()=>$('[data-answer=yes]'))
+   $('[data-answer=yes]').click()
+   await request
+   await until(()=>$('.aiGhost'))
+   const value=$('.aiGhost').textContent
+   $('.focused .cm-content').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+   return value
+  })
+  await run('agent',async()=>{
+   await dispatch('agent')
+   $('.agent textarea').value='Add an answer function and header'
+   $('#sendAgent').click()
+   await until(()=>$('#applyFile')||$('.agent [role=status]').textContent.includes('Error'))
+   if(!$('#applyFile'))throw Error($('.agent [role=status]').textContent)
+   $('#applyFile').click()
+   await until(()=>$('.files').selectedOptions[0].textContent.includes('✓'))
+   $('.files').value='1'
+   $('.files').onchange()
+   $('#applyFile').click()
+   await until(()=>$('.files').selectedOptions[0].textContent.includes('✓'))
+   $('#finish').click()
+   return [active().text,(await api('read',{path:home+'/agent-added.hpp'})).text]
   })
   await run('templates', async () => {
     await dispatch('project')

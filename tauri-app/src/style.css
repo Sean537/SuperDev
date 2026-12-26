@@ -1698,8 +1698,8 @@ iframe {
 .windowButtons #winClose:hover{background:#d73948;color:white}
 .controlsLeft .windowButtons{order:-1;flex-direction:row-reverse;margin:0 10px 0 -10px}
 .menurow [data-menu].active{background:var(--hover);color:var(--accent)}
-#popup{width:max-content;min-width:0;padding:4px;border-radius:8px;max-height:calc(100vh - 48px)}
-#popup button{width:100%;gap:7px;font-size:13px;padding:5px 9px;white-space:nowrap}
+#popup{display:grid;grid-template-columns:max-content;width:max-content;min-width:0;padding:4px;border-radius:8px;max-height:calc(100vh - 48px)}
+#popup button{display:flex;width:auto;gap:7px;font-size:13px;padding:5px 9px;white-space:nowrap}
 #popup kbd{margin-left:5px;font-size:12px}
 #popup kbd:empty,#popup button:not(:has(kbd:not(:empty))) .grow{display:none}
 #popup button:not(:has(kbd:not(:empty))){justify-content:flex-start}
