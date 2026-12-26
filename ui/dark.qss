@@ -34,3 +34,5 @@ QToolTip {color:#text;background:#input;padding:6px;border:1px solid #border;}
 QLabel#hero {font-size:25px;font-weight:600;padding:8px 0;}
 QLabel#muted {color:#icon;}
 QWidget:disabled {color:#icon;}
+
+QListWidget#catalog::item {height:64px;width:150px;padding:3px;}

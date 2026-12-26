@@ -45,8 +45,17 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
 
     // Index order follows the compiler options in Orwell Dev-C++ 5.11.
     auto options=get("compilersettings");
-    auto choice=[&](int i){return i<options.size()?options[i].digitValue():0;};
+    auto choice=[&](int i){
+        if(i>=options.size())return 0;
+        auto ch=options[i];
+        return ch>='a'&&ch<='z'?int(ch.unicode()-'a'+2):qMax(0,ch.digitValue());
+    };
     QStringList compileFlags,linkFlags;
+    auto cpu=QString(" native i386 i486 i586 i686 pentium pentium-mmx pentiumpro pentium2 pentium3 pentium4 core2 corei7 corei7-avx k6 k6-2 k6-3 athlon athlon-tbird athlon-4 athlon-xp athlon-mp k8 k8-sse3 barcelona bdver1").split(' ');
+    auto feature=QString(" mmx 3dnow sse sse2 sse3 ssse3 sse4 sse4a sse4.1 sse4.2 avx fma4 xop aes").split(' ');
+    if(choice(3)>0&&choice(3)<cpu.size())compileFlags<<"-march="+cpu[choice(3)];
+    if(choice(4)>0&&choice(4)<cpu.size())compileFlags<<"-mtune="+cpu[choice(4)];
+    if(choice(5)>0&&choice(5)<feature.size())compileFlags<<"-m"+feature[choice(5)];
     const QStringList switches={"-ansi","-fno-asm","-traditional-cpp","","","","","","",
         "-w","-Wall","-Wextra","-pedantic","","-Werror","-Wfatal-errors","-pg","-lobjc",
         "-g3","-nostdlib","-mwindows","-s","-fverbose-asm","","-pipe"};
@@ -128,7 +137,7 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
             if(unit(i,"overridebuildcmd")=="1") return "不支持自定义构建命令 "+src;
             if(ext=="rc") steps.append({tool("windres"),dirs("resourceincludes","-I")+QStringList{"-i",src,"-O","coff","-o",out}});
             else {
-                QStringList args{debug?"-Og":optimization,"-g"};
+                QStringList args{debug?"-O0":optimization,"-g"};
                 if(options.isEmpty())args<<"-Wall";
                 args+=compileFlags;
                 if(type==3) args<<"-fPIC";

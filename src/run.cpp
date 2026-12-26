@@ -23,14 +23,19 @@ void Window::build(int mode){
     if(mode&&p.get("type").toInt()<2){
         auto args=QProcess::splitCommand(p.get("commandline"));
         if(mode==3){
-            QStringList commands{"-q","-ex","set pagination off","-ex","set confirm off","-ex","set print pretty on"};
+            QStringList commands{"set pagination off","set confirm off","set print pretty on","file \""+out+"\""};
+            if(!args.isEmpty())commands<<"set args "+p.get("commandline").replace('\n',' ');
             bool any=false;
             for(auto filename:p.units)for(auto line:breakpoints.value(filename)){
-                commands<<"-ex"<<QString("break '%1':%2").arg(filename).arg(line);any=true;
+                commands<<QString("break '%1':%2").arg(filename).arg(line);any=true;
             }
-            for(auto w:watches)commands<<"-ex"<<("display "+w);
-            commands<<"-ex"<<(any?"run":"start")<<"-ex"<<"info locals"<<"--args"<<out;
-            steps.append({"gdb",commands+args});
+            for(auto w:watches)commands<<("display "+w);
+            commands<<(any?"run":"start")<<"info locals";
+            if(!QDir().mkpath(p.root+"/.superdev"))return warn("无法创建调试目录");
+            auto script=QString(".superdev/debug-%1.gdb").arg(QCoreApplication::applicationPid());
+            QSaveFile f(p.path(script));
+            if(!f.open(QIODevice::WriteOnly)||f.write((commands.join("\n")+"\n").toUtf8())<0||!f.commit())return warn(f.errorString());
+            steps.append({"gdb",{"-q","-x",script}});
         }
         else steps.append({out,args});
     }
@@ -100,7 +105,7 @@ void Window::smoke(){
         QTimer::singleShot(35000,this,[]{qApp->exit(9);});
         if(test=="gui"){
             auto capture=[&](QString name){
-                QTimer::singleShot(350,this,[=]{
+                QTimer::singleShot(350,this,[this,name]{
                     auto d=qobject_cast<QDialog*>(QApplication::activeModalWidget());
                     if(d){d->grab().save(home+"/"+name+".png");d->reject();}
                 });

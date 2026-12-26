@@ -14,7 +14,7 @@ static QMap<QString,QString> templateFields(QString filename){
 void Window::newProject(){
     QDialog dialog(this);dialog.resize(740,520);dialog.setWindowTitle(trUI("新建项目","New Project"));
     auto layout=new QVBoxLayout(&dialog);
-    auto list=new QListWidget;list->setViewMode(QListView::IconMode);list->setResizeMode(QListView::Adjust);
+    auto list=new QListWidget;list->setObjectName("catalog");list->setViewMode(QListView::IconMode);list->setResizeMode(QListView::Adjust);
     list->setMovement(QListView::Static);list->setGridSize({164,76});list->setIconSize({32,32});
     auto description=new QLabel;
     auto dir=QDir(home+"/Templates");
