@@ -119,7 +119,7 @@ void Window::gitTree(){
             history->resizeColumnToContents(0);
         });
         connect(p,&QProcess::errorOccurred,this,[this,p,index](auto){if(index.isValid())new QTreeWidgetItem(history->itemFromIndex(index),QStringList{p->errorString()});p->deleteLater();});
-        p->start("git",QStringList{"-c","core.quotepath=false","--no-pager"}+command.split(' '));
+        p->start("git",QStringList{"-c","core.quotepath=false","-c","status.relativePaths=true","--no-pager"}+command.split(' '));
     }
 }
 void Window::setupWorkspace(QMenu* view,QMenu* run){
@@ -170,7 +170,40 @@ void Window::setupWorkspace(QMenu* view,QMenu* run){
     };
     panel(tree,"files",trUI("资源管理器","Explorer"))->setChecked(true);
     auto searchAction=panel(search,"search",trUI("搜索","Search"));searchAction->setShortcut(QKeySequence("Ctrl+Shift+F"));
-    panel(history,"git","Git");panel(debugTree,"debug",trUI("调试","Debug"));panel(outline,"symbol",trUI("大纲","Outline"));
+    auto gitPage=new QWidget;
+    auto gitLayout=new QVBoxLayout(gitPage);gitLayout->setContentsMargins(6,8,6,0);
+    auto message=new QLineEdit;message->setPlaceholderText(trUI("提交说明","Commit message"));
+    auto actions=new QHBoxLayout;auto commit=new QPushButton(trUI("提交暂存区","Commit staged"));auto refreshGraph=new QPushButton(trUI("刷新","Refresh"));
+    actions->addWidget(commit);actions->addWidget(refreshGraph);
+    gitLayout->addWidget(message);gitLayout->addLayout(actions);gitLayout->addWidget(history);
+    auto gitAction=panel(gitPage,"git","Git");
+    connect(gitAction,&QAction::triggered,this,&Window::gitTree);
+    connect(refreshGraph,&QPushButton::clicked,this,&Window::gitTree);
+    connect(commit,&QPushButton::clicked,this,[this,message]{
+        if(message->text().trimmed().isEmpty()||job.state()!=QProcess::NotRunning)return;
+        start(folder(),{{"git",{"commit","-m",message->text()}}});
+        connect(&job,&QProcess::finished,this,[this,message](int code){if(!code)message->clear();gitTree();},Qt::SingleShotConnection);
+    });
+    history->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(history,&QTreeWidget::customContextMenuRequested,this,[this](QPoint pos){
+        auto item=history->itemAt(pos);if(!item||job.state()!=QProcess::NotRunning)return;
+        auto path=item->data(0,Qt::UserRole).toString(),hash=item->data(0,Qt::UserRole+4).toString();
+        if(!hash.isEmpty()){QApplication::clipboard()->setText(hash);statusBar()->showMessage("Copied "+hash,2000);return;}
+        if(path.isEmpty())return;
+        QMenu menu;
+        auto stage=menu.addAction(trUI("暂存","Stage"));
+        auto unstage=menu.addAction(trUI("取消暂存","Unstage"));
+        auto diff=menu.addAction(trUI("查看修改","Diff"));
+        auto staged=menu.addAction(trUI("查看已暂存修改","Staged diff"));
+        auto result=menu.exec(history->viewport()->mapToGlobal(pos));if(!result)return;
+        QStringList args{"--no-pager"};
+        if(result==stage)args<<"add";else if(result==unstage)args<<"restore"<<"--staged";
+        else if(result==diff||result==staged){args<<"diff";if(result==staged)args<<"--cached";}
+        args<<"--"<<path;
+        start(folder(),{{"git",args}});
+        connect(&job,&QProcess::finished,this,&Window::gitTree,Qt::SingleShotConnection);
+    });
+    panel(debugTree,"debug",trUI("调试","Debug"));panel(outline,"symbol",trUI("大纲","Outline"));
     button("globe",trUI("洛谷","Luogu"),[this]{problem();});
     button("ai",trUI("AI 助手","AI Assistant"),[this]{agent();});
     auto space=new QWidget;space->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);nav->addWidget(space);

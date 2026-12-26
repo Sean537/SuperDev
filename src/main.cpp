@@ -100,7 +100,7 @@ Window::Window(){
     auto go=action(run,"▶  编译运行   F11","F11",[this]{build(2);});
     bar->addAction(go);bar->widgetForAction(go)->setObjectName("run");
     action(run,"GDB 调试","F5",[this]{build(3);});
-    bar->addAction(action(run,"停止","Shift+F5",[this]{queue.clear();job.kill();}));
+    bar->addAction(action(run,"停止","Shift+F5",[this]{if(shellView&&bottom->currentWidget()==shellView){shellProcess.kill();return;}queue.clear();job.kill();}));
     external=action(run,"独立运行窗口",{},[this]{settings.setValue("external",external->isChecked());});
     external->setCheckable(true);external->setChecked(settings.value("external").toBool());
     action(run,"启动终端","Ctrl+\x60",[this]{shell();});
@@ -128,7 +128,7 @@ Window::Window(){
     bottom->addTab(console,"输出  /  终端");
     samples();
     action(run,"测试当前样例","Ctrl+F11",[this]{build(4);});
-    action(run,"发送输入结束符","Ctrl+D",[this]{job.closeWriteChannel();});
+    action(run,"发送输入结束符","Ctrl+D",[this]{if(shellView&&bottom->currentWidget()==shellView)shellProcess.closeWriteChannel();else job.closeWriteChannel();});
     statusBar()->addPermanentWidget(position);
     job.setProcessChannelMode(QProcess::MergedChannels);
     connect(&job,&QProcess::readyRead,this,[this]{
@@ -164,7 +164,7 @@ Window::Window(){
     bar->addSeparator();bar->addAction(glyph("split"),trUI("分栏","Split"),this,&Window::splitEditor);
     tools();
     add({},defaultText());
-    print("Super Dev   /   F11 编译运行    ·    Ctrl + 反引号 启动终端\n");
+    print(trUI("F11  编译运行    ·    Ctrl + 反引号  启动 Shell    ·    Ctrl + Shift + P  命令面板\n","F11  Build & Run    ·    Ctrl + backtick  Shell    ·    Ctrl + Shift + P  Command palette\n"));
     for(auto a:findChildren<QAction*>())if(!a->shortcut().isEmpty()){
         if(a->objectName().isEmpty())a->setObjectName(a->shortcut().toString().toUtf8().toHex());
         a->setShortcut(QKeySequence(settings.value("keys/"+a->objectName(),a->shortcut().toString()).toString()));

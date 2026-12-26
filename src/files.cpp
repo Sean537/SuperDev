@@ -122,5 +122,5 @@ void Window::closeTab(int i){
 void Window::closeEvent(QCloseEvent *e){
     for(int i=0;i<tabs->count();i++)if(!discard(editor(i)))return e->ignore();
     if(job.state()!=QProcess::NotRunning&&QMessageBox::question(this,"Super Dev","关闭窗口并结束当前任务？")!=QMessageBox::Yes)return e->ignore();
-    job.disconnect(this);job.kill();settings.sync();e->accept();
+    shellProcess.disconnect(this);shellProcess.kill();job.disconnect(this);job.kill();settings.sync();e->accept();
 }

@@ -117,10 +117,27 @@ void Window::next(){
     }
 }
 void Window::shell(){
+    if(!shellView){
+        shellView=new Terminal(&shellProcess);
+        bottom->addTab(shellView,glyph("terminal"),"Shell");
+        shellProcess.setProcessChannelMode(QProcess::MergedChannels);
+        connect(&shellProcess,&QProcess::readyRead,this,[this]{
+            auto bytes=shellProcess.readAll();shellView->appendOutput(bytes.isValidUtf8()?QString::fromUtf8(bytes):QString::fromLocal8Bit(bytes));
+        });
+        connect(&shellProcess,&QProcess::finished,this,[this]{shellView->appendOutput("\n[Shell exited]\n");});
+        connect(&shellProcess,&QProcess::errorOccurred,this,[this]{shellView->appendOutput(shellProcess.errorString()+"\n");});
+    }
+    shellView->setFont(log->font());bottom->show();bottom->setCurrentWidget(shellView);shellView->setFocus();
+    if(shellProcess.state()!=QProcess::NotRunning)return;
+    shellProcess.setWorkingDirectory(folder());
+    auto env=QProcessEnvironment::systemEnvironment();env.remove("SUPERDEV_AI_KEY");
+    if(compiler->currentIndex()>=0)env.insert("PATH",QFileInfo(compiler->currentData().toString()).absolutePath()+QDir::listSeparator()+env.value("PATH"));
+    shellProcess.setProcessEnvironment(env);
 #ifdef Q_OS_WIN
-    start(folder(),{{settings.value("shell",qEnvironmentVariable("COMSPEC","cmd.exe")).toString(),{"/D","/Q"}}});
+    auto path=settings.value("shell",qEnvironmentVariable("COMSPEC","cmd.exe")).toString();
+    shellProcess.start(path,path.endsWith("cmd.exe",Qt::CaseInsensitive)?QStringList{"/D","/Q"}:QStringList{});
 #else
-    start(folder(),{{settings.value("shell",qEnvironmentVariable("SHELL","/bin/sh")).toString(),{"-i"}}});
+    shellProcess.start(settings.value("shell",qEnvironmentVariable("SHELL","/bin/sh")).toString(),{"-i"});
 #endif
 }
 void Window::smoke(){

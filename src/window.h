@@ -11,7 +11,8 @@ class Window : public QMainWindow {
     QTreeWidget *tree=new QTreeWidget;
     QComboBox *compiler=new QComboBox,*standard=new QComboBox;
     QLabel *position=new QLabel;
-    QProcess job;
+    QProcess job,shellProcess;
+    Terminal *shellView=nullptr;
     Terminal *log=new Terminal(&job);
     QSplitter *split=new QSplitter;
     QStackedWidget *side=new QStackedWidget;
