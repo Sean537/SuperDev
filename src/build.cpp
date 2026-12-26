@@ -36,6 +36,25 @@ QString Project::parse(QString filename) {
 QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QString& output,bool debug) const {
     steps.clear();
     if(get("usecustommakefile")=="1") return "暂不支持自定义 Makefile";
+    // Index order follows the compiler options in Orwell Dev-C++ 5.11.
+    auto options=get("compilersettings");
+    auto choice=[&](int i){return i<options.size()?options[i].digitValue():0;};
+    QStringList compileFlags,linkFlags;
+    const QStringList switches={"-ansi","-fno-asm","-traditional-cpp","","","","","","",
+        "-w","-Wall","-Wextra","-pedantic","","-Werror","-Wfatal-errors","-pg","-lobjc",
+        "-g3","-nostdlib","-mwindows","-s","-fverbose-asm","","-pipe"};
+    for(int i=0;i<switches.size();++i){
+        if(choice(i)!=1||switches[i].isEmpty()||(debug&&i==21))continue;
+        if(i!=17&&i!=21)compileFlags<<switches[i];
+        if(i>=16&&i<=21)linkFlags<<switches[i];
+    }
+    if(choice(13)||choice(23))return "仅检查语法或输出汇编的项目不能直接链接运行";
+    if(choice(7)==1||choice(7)==2){
+        QString width=choice(7)==1?"-m32":"-m64";
+        compileFlags<<width;linkFlags<<width;
+    }
+    auto optimization=QStringList{"-O2","-O1","-O2","-O3","-Ofast","-Os","-Og"}.value(choice(6),"-O2");
+    auto dialect=QStringList{"","c90","c99","c++98","c++11","gnu90","gnu99","gnu++98","gnu++11"}.value(choice(8));
     auto tool=[&](QString n){
         if(n=="g++") return compiler;
         if(compiler.contains("clang++")&&n=="gcc") n="clang";
@@ -67,7 +86,9 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
     auto base=QFileInfo(file).completeBaseName();
     auto target=get("overrideoutput")=="1"?get("overrideoutputname"):base+suffix;
     output=QDir(path(get("exeoutput","."))).absoluteFilePath(target.replace('\\','/'));
-    if(target.isEmpty()||units.contains(output)||output==file) return "无效输出路径";
+    output=QDir::cleanPath(output);
+    if(target.isEmpty()||QFileInfo(output)==QFileInfo(file))return "无效输出路径";
+    for(auto src:units)if(QFileInfo(output)==QFileInfo(src))return "输出不能覆盖源文件";
     auto obj=get("objectoutput");
     auto folder=path(obj.isEmpty()?".superdev/"+base:obj);
     if(!QDir().mkpath(folder)||!QDir().mkpath(QFileInfo(output).absolutePath())) return "无法创建输出目录";
@@ -88,9 +109,13 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
             if(unit(i,"overridebuildcmd")=="1") return "不支持自定义构建命令 "+src;
             if(ext=="rc") steps.append({tool("windres"),dirs("resourceincludes","-I")+QStringList{"-i",src,"-O","coff","-o",out}});
             else {
-                QStringList args{"-Wall",debug?"-Og":"-O2","-g"};
+                QStringList args{debug?"-Og":optimization,"-g"};
+                if(options.isEmpty())args<<"-Wall";
+                args+=compileFlags;
                 if(type==3) args<<"-fPIC";
-                if(ext!="s") args<<"-x"<<(cxx?"c++":"c")<<(cxx?"-std="+standard:"-std=gnu17");
+                auto lang=cxx?standard:QString("gnu17");
+                if(!dialect.isEmpty()&&dialect.contains("++")==cxx)lang=dialect;
+                if(ext!="s") args<<"-x"<<(cxx?"c++":"c")<<"-std="+lang;
                 args+=dirs("includes","-I")+flags(cxx?"cppcompiler":"compiler");
                 args<<"-c"<<src<<"-o"<<out;
                 steps.append({tool(cxx?"g++":"gcc"),args});
@@ -109,7 +134,7 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
 #ifdef Q_OS_WIN
         if(type==0) objects<<"-mwindows";
 #endif
-        objects+=dirs("libs","-L")+flags("linker");
+        objects+=linkFlags+dirs("libs","-L")+flags("linker");
         objects<<"-o"<<output;
         steps.append({tool(cpp?"g++":"gcc"),objects});
     }

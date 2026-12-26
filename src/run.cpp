@@ -84,15 +84,20 @@ void Window::shell(){
 }
 void Window::smoke(){
     external->setChecked(false);
+    bool sample=qEnvironmentVariableIsSet("SUPERDEV_TEST_SAMPLE");
+    if(sample){sampleInput->setPlainText("19 23\n");expected->setPlainText("sum=42");}
     QTimer::singleShot(30000,this,[]{qApp->exit(9);});
-    connect(&job,&QProcess::started,this,[this]{
-        if(queue.isEmpty())job.write("19 23\n");
+    connect(&job,&QProcess::started,this,[this,sample]{
+        if(!sample&&queue.isEmpty())job.write("19 23\n");
     });
-    connect(&job,&QProcess::finished,this,[this](int code){
+    connect(&job,&QProcess::finished,this,[this,sample](int code){
         if(job.state()!=QProcess::NotRunning)return;
         QFile f(home+"/smoke.log");if(f.open(QFile::WriteOnly))f.write(log->toPlainText().toUtf8());
         grab().save(home+"/smoke.png");
-        qApp->exit(code==0&&log->toPlainText().contains("sum=42")?0:2);
+        qApp->exit(code==0&&log->toPlainText().contains(sample?"样例通过":"sum=42")?0:2);
     });
-    build(2);
+    for(auto a:findChildren<QAction*>()){
+        if(a->shortcut()==QKeySequence(sample?"Ctrl+F11":"F11")){a->trigger();return;}
+    }
+    qApp->exit(3);
 }

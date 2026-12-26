@@ -28,4 +28,10 @@ int main(int argc,char**argv){
         CHECK(QProcess::execute(s.tool,s.args)==0)
     }
     CHECK(QProcess::execute(out,{})==0)
+    p.data["project/compilersettings"]="0000003040111000000000001";
+    CHECK(p.plan("g++","gnu++20",steps,out).isEmpty())
+    CHECK(steps.first().args.contains("-O3")&&steps.first().args.contains("-std=c++11"))
+    CHECK(steps.first().args.contains("-Wextra")&&steps.first().args.contains("-pipe"))
+    p.data["project/overrideoutputname"]="a.cpp";
+    CHECK(!p.plan("g++","gnu++20",steps,out).isEmpty())
 }
