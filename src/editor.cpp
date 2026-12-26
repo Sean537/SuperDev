@@ -33,6 +33,7 @@ public:
 Editor::Editor(){
     setLineWrapMode(NoWrap);
     auto face=QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    face.setFamilies({"Cascadia Mono","Consolas","Menlo","DejaVu Sans Mono",face.family()});
     face.setPointSize(12);
     setFont(face);
     setTabStopDistance(fontMetrics().horizontalAdvance(' ')*4);

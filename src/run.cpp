@@ -17,6 +17,7 @@ void Window::build(int mode){
     auto err=p.plan(compiler->currentData().toString(),standard->currentText(),steps,out,mode==3);
     if(!err.isEmpty())return warn(err);
     if(mode==1)steps.clear();
+    if(mode==4&&p.get("type","1")!="1")return warn("请使用控制台项目测试样例");
     if(mode&&p.get("type").toInt()<2){
         auto args=QProcess::splitCommand(p.get("commandline"));
         if(mode==3)steps.append({"gdb",QStringList{"-q","-ex","start","--args",out}+args});
@@ -25,6 +26,7 @@ void Window::build(int mode){
     if(steps.isEmpty())return warn("库项目不能直接运行");
     if(external->isChecked()&&(mode==1||mode==2)&&steps.last().tool==out)
         steps.last().tool.prepend("@window:");
+    if(mode==4)steps.last().tool.prepend("@sample:");
     start(p.root,steps);
 }
 void Window::start(QString dir,QList<Step> steps){
@@ -32,6 +34,7 @@ void Window::start(QString dir,QList<Step> steps){
     bottom->show();bottom->setCurrentIndex(0);log->clear();
     queue.clear();for(auto s:steps)queue.enqueue(s);
     auto env=QProcessEnvironment::systemEnvironment();
+    env.remove("SUPERDEV_AI_KEY");
     if(compiler->currentIndex()>=0)
         env.insert("PATH",QFileInfo(compiler->currentData().toString()).absolutePath()+QDir::listSeparator()+env.value("PATH"));
     job.setProcessEnvironment(env);job.setWorkingDirectory(dir);
@@ -40,6 +43,9 @@ void Window::start(QString dir,QList<Step> steps){
 void Window::next(){
     if(queue.isEmpty())return;
     auto s=queue.dequeue();
+    if(s.tool.startsWith("@sample:")){
+        s.tool.remove(0,8);judging=true;actual.clear();answer=expected->toPlainText();
+    }
     print("› "+s.tool+" "+s.args.join(' ')+"\n");
     if(s.tool.startsWith("@window:")){
         auto win=new QWidget(nullptr,Qt::Window);
@@ -63,6 +69,11 @@ void Window::next(){
         if(!path.isEmpty())s.tool=path;
     }
     job.start(s.tool,s.args);
+    if(judging){
+        job.write(sampleInput->toPlainText().toUtf8());
+        job.closeWriteChannel();
+        limit.start(5000);
+    }
 }
 void Window::shell(){
 #ifdef Q_OS_WIN
@@ -79,7 +90,7 @@ void Window::smoke(){
     });
     connect(&job,&QProcess::finished,this,[this](int code){
         if(job.state()!=QProcess::NotRunning)return;
-        QFile f(home+"/smoke.log");f.open(QFile::WriteOnly);f.write(log->toPlainText().toUtf8());
+        QFile f(home+"/smoke.log");if(f.open(QFile::WriteOnly))f.write(log->toPlainText().toUtf8());
         grab().save(home+"/smoke.png");
         qApp->exit(code==0&&log->toPlainText().contains("sum=42")?0:2);
     });

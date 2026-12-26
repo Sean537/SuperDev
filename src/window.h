@@ -35,6 +35,13 @@ class Window : public QMainWindow {
     void agent();
     void theme(QString path);
     void problem();
+    void samples();
+    QPlainTextEdit *sampleInput=new QPlainTextEdit,*expected=new QPlainTextEdit;
+    QComboBox *cases=new QComboBox;
+    QTimer limit;
+    bool judging=false;
+    QByteArray actual;
+    QString answer;
     QAction *action(QMenu *menu,QString title,QString key,std::function<void()> fn){
         auto a=menu->addAction(title);
         if(!key.isEmpty()) a->setShortcut(QKeySequence(key));
