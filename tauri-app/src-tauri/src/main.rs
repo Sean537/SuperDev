@@ -14,7 +14,7 @@ fn config()->PathBuf { home().join("config").join("studio.json") }
 fn path(p:&Path)->String {p.to_string_lossy().replace('\\',"/")}
 fn program(tool:&str)->Command{
     let mut c=Command::new(tool);
-    c.env_remove("SUPERDEV_AI_KEY");
+    c.env_remove("SUPERDEV_AI_KEY").env_remove("WEBVIEW2_USER_DATA_FOLDER");
     #[cfg(windows)] {
         use std::os::windows::process::CommandExt;
         c.creation_flags(0x08000000);
@@ -218,7 +218,7 @@ fn terminal(app:tauri::AppHandle,state:tauri::State<Sessions>,id:String,op:Strin
             let mut cmd=CommandBuilder::new(s("tool"));
             cmd.args(serde_json::from_value::<Vec<String>>(a["args"].clone()).unwrap_or_default());
             if !s("cwd").is_empty(){cmd.cwd(s("cwd"));}
-            cmd.env("PATH",with_bin(s("bin")));cmd.env("TERM","xterm-256color");cmd.env_remove("SUPERDEV_AI_KEY");
+            cmd.env("PATH",with_bin(s("bin")));cmd.env("TERM","xterm-256color");cmd.env_remove("SUPERDEV_AI_KEY");cmd.env_remove("WEBVIEW2_USER_DATA_FOLDER");
             let mut child=pair.slave.spawn_command(cmd).map_err(err)?;
             drop(pair.slave);
             let mut reader=pair.master.try_clone_reader().map_err(err)?;
@@ -272,6 +272,10 @@ async fn test_case(tool:String,args:Vec<String>,cwd:String,bin:String,input:Stri
     }).await.map_err(err)?
 }
 fn main(){
+    #[cfg(windows)]
+    if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none(){
+        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER",home().join("config").join("WebView2"));
+    }
     tauri::Builder::default()
         .setup(|app|{
             #[cfg(windows)]

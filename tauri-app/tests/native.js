@@ -39,7 +39,12 @@ export async function smoke({api,ctx,p,open,build,terms,sendTerm,renderSide,luog
    await sendTerm('run','123\r');await until(()=>!terms.run.running);await sleep(250)
    return {fg,cursor,text:termText()}
  })
+ await run('CMake',async()=>{
+  const answer=async id=>{const operation=dispatch(id);await until(()=>document.querySelector('[data-answer=yes]'));document.querySelector('[data-answer=yes]').click();await operation;return $('#log').textContent.slice(-170)}
+  return [await answer('configure'),await answer('cmakeBuild')]
+ })
  await run('preview',async()=>{await open(home+'/web.html');await dispatch('preview');return $('iframe').srcdoc})
  await run('luogu',async()=>{await luogu();await until(()=>$('.paper h1')||$('.paper')&&!$('.loading'));return [$('.paper').textContent.slice(0,150),$('#cases').innerText,document.querySelectorAll('.katex').length]})
+ await run('templates',async()=>{await dispatch('project');return document.querySelectorAll('[data-spec]').length})
  await note('done',true)
 }

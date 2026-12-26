@@ -1,6 +1,6 @@
 import {unzipSync,strFromU8} from 'fflate'
 import {parse} from 'jsoncParser'
-import {palettes} from './model'
+import {palettes} from './model.js'
 export async function load(file){
  if(!file||file.size>64e6)throw Error('扩展文件超过 64 MB')
  let budget=24e6
@@ -13,7 +13,7 @@ export async function load(file){
   for(let [label,s] of Object.entries(source)){
    if(!s?.body||!s.prefix)continue
    for(let prefix of [s.prefix].flat()){
-    const ext=({cpp:['cpp','hpp','h','cc','cxx'],c:['c','h'],python:['py'],javascript:['js','jsx'],typescript:['ts','tsx']})[item.language]||[item.language]
+    const ext=({cpp:['cpp','hpp','h','cc','cxx'],c:['c','h'],python:['py'],javascript:['js','jsx'],typescript:['ts','tsx']})[item.language]||[item.language||'*']
     let body=[s.body].flat().join('\n').replace(/\$(\d+)/g,(_,n)=>'$'+'{'+n+'}')
     snippets.push({name:label,prefix,body,ext})
    }

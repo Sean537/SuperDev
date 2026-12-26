@@ -49,7 +49,7 @@ export function create(parent,doc,p,onChange=()=>{},action=()=>{}){
  const source=ctx=>{
   const word=ctx.matchBefore(/[\w$]+/)
   if(!word&&!ctx.explicit||word&&word.text.length<2&&!ctx.explicit)return null
-  let snippets=(p.extensions||[]).flatMap(x=>x.snippets||[]).filter(x=>x.ext.includes(lang)).map(x=>snippetCompletion(x.body,{label:x.prefix,detail:x.name,type:'text'}))
+  let snippets=(p.extensions||[]).flatMap(x=>x.snippets||[]).filter(x=>x.ext.includes(lang)||x.ext.includes('*')).map(x=>snippetCompletion(x.body,{label:x.prefix,detail:x.name,type:'text'}))
   let names=[...new Set(ctx.state.doc.toString().match(/[a-zA-Z_]\w{2,}/g)||[])].filter(x=>x!==word?.text).slice(0,400)
   return {from:word?.from??ctx.pos,options:[...snippets,...names.map(label=>({label,type:'variable'}))],validFor:/^\w*$/}
  }
