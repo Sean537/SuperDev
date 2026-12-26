@@ -175,6 +175,9 @@ fn install(app: &tauri::AppHandle, id: &str, url: &str, hash: &str) -> Result<Va
         "https://github.com/git-for-windows/git/releases/download/",
         "https://download.qt.io/official_releases/",
         "https://www.python.org/ftp/python/",
+        "https://nodejs.org/dist/",
+        "https://desktop.docker.com/win/main/amd64/",
+        "https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js",
     ];
     if !allowed.iter().any(|prefix| url.starts_with(prefix))
         || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
@@ -185,8 +188,10 @@ fn install(app: &tauri::AppHandle, id: &str, url: &str, hash: &str) -> Result<Va
     let dir = home().join("tools");
     fs::create_dir_all(&dir).map_err(err)?;
     let tmp = tempfile::tempdir_in(&dir).map_err(err)?;
-    let filename = url.rsplit('/').next().unwrap();
-    if !filename.ends_with(".zip") && !filename.ends_with(".exe") {
+    let name = url.rsplit('/').next().unwrap().replace("%20"," ");
+    let filename=name.as_str();
+    let vue=url=="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js" && !hash.is_empty();
+    if filename.contains(['\\',':']) || (!filename.ends_with(".zip") && !filename.ends_with(".exe") && !vue) {
         return Err("Unsupported download".into());
     }
     let target = tmp.path().join(filename);

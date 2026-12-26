@@ -780,6 +780,7 @@ function setup(index = 0) {
     icon,
     `<div class="intro"><div class="stepdots">${steps.map((_, i) => `<button data-step="${i}" class="${i <= index ? 'filled' : ''}"></button>`).join('')}</div><h1>${title}</h1><p>${hint}</p>
  ${index === 0 ? themeCards() : index === 1 ? `<div class="field"><b>默认 C++ 编译器</b><select id="firstCompiler">${opt(p.compilers, p.compiler)}<option value="">暂不配置</option></select></div><div class="firstTools"><button id="browse" class="soft">${ic('FolderOpen')}手动选择</button>${btn('tools', true, 'soft')}</div>` : `<div class="guide">${['new', 'open', 'go', 'split', 'shell', 'settings'].map((k) => `<div>${ic(actions[k][0], 21)}${actions[k][1]} <kbd>${esc(shortcut(k))}</kbd></div>`).join('')}</div>`}
+ ${index<2?`<button class="onlineTools soft" data-act="tools">${ic('CloudDownload')}在线下载编译器 <small>WinLibs GCC　·　LLVM-MinGW</small>${ic('ArrowRight')}</button>`:''}
  <div class="end"><button id="skip">跳过引导</button><div class="grow"></div>${index ? `<button data-step="${index - 1}">上一步</button>` : ''}<button class="primary" id="next">${index === 2 ? '进入工作区' : '下一步'} ${ic('ArrowRight')}</button></div></div>`,
     'wizard',
   )
@@ -1529,6 +1530,9 @@ async function tools() {
       CMake: ['Boxes', 'CMake', '配置、生成并构建跨平台 C++ 工程。', '#27b7c9'],
       Git: ['GitBranch', 'Git for Windows', '提交、分支与版本管理。下载后手动安装。', '#f68867'],
       Qt: ['AppWindow', 'Qt SDK', '通过 Qt 官方安装器选择 Qt 版本与组件。', '#55c984'],
+      Node:['FileCode2','Node.js','自带 npm 的 JavaScript 运行环境。解压后可在设置中选择 node.exe。','#65bd7c'],
+      Vue:['Layers','Vue.js','Vue 浏览器全局版。将下载的脚本复制到网页项目后通过 script 引入。','#43b88d'],
+      Docker:['Boxes','Docker Desktop','管理容器与镜像。下载后手动安装，需启用 Windows 虚拟化支持。','#3893ff'],
       Python: ['Braces', 'Python', 'Python 解释器与包管理器。下载后手动安装。', '#e5bc51'],
     }
     node.innerHTML = `<div class="toolPage scroller"><div class="toolHeader"><div><h1>工具中心</h1><p>为 Windows x64 配置开发环境。压缩包校验后自动解压，安装程序需要手动启动。</p></div><button class="soft" data-act="settings">${ic('Settings2')} 环境设置</button></div><div class="toolsGrid">${Object.entries(
@@ -1536,7 +1540,7 @@ async function tools() {
     )
       .map(
         ([key, [icon, title, hint, c]]) =>
-          `<div class="toolCard" data-tool="${key}" style="--brand:${c}"><div class="row"><span class="toolLogo">${ic(icon, 26)}</span><div><h3>${title}</h3><small>${new URL(db[key][0].url).host}</small></div></div><p>${hint}</p><select>${db[key].map((v, i) => `<option value="${i}">${esc(v.label)}  ${v.mb ? ' · ' + v.mb + ' MB' : ''}</option>`).join('')}</select><button class="soft download">${ic('CloudDownload')}从官方源下载</button><small class="downloadInfo"></small></div>`,
+          `<div class="toolCard" data-tool="${key}" style="--brand:${c}"><div class="row"><span class="toolLogo">${ic(icon, 26)}</span><div><h3>${title}</h3><small>${new URL(db[key][0].url).host}</small></div></div><p>${hint}</p><select>${db[key].map((v, i) => `<option value="${i}">${esc(v.label)}  ${v.mb ? ' · ' + v.mb + ' MB' : ''}</option>`).join('')}</select><button class="soft download">${ic('CloudDownload')}${key==='Vue'?'从 jsDelivr 下载':'从官方源下载'}</button><small class="downloadInfo"></small></div>`,
       )
       .join('')}</div>
   <h3>${ic('HardDrive')} 已发现的开发工具</h3><div class="installed">${ctx.tools.map((path) => `<div>${ic('CheckCircle2', 16, 'success')}${esc(path)}</div>`).join('') || '尚未检测到工具'}</div></div>`
@@ -1584,6 +1588,7 @@ async function tools() {
         try {
           let r = await api('download', v)
           ctx.tools = r.tools
+          if(card.dataset.tool==='Node'&&p.node==='node')p.node=r.path+'/node.exe'
           detect()
           persist()
           compilers()

@@ -174,5 +174,35 @@
       "url": "https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe",
       "hash": ""
     }
+  ],
+  "Node": [
+    {
+      "id": "Node-24110",
+      "label": "Node.js 24.11.0 LTS",
+      "url": "https://nodejs.org/dist/v24.11.0/node-v24.11.0-win-x64.zip",
+      "hash": "1054540bce22b54ec7e50ebc078ec5d090700a77657607a58f6a64df21f49fdd"
+    },
+    {
+      "id": "Node-22140",
+      "label": "Node.js 22.14.0 LTS",
+      "url": "https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip",
+      "hash": "55b639295920b219bb2acbcfa00f90393a2789095b7323f79475c9f34795f217"
+    }
+  ],
+  "Vue": [
+    {
+      "id": "Vue-3513",
+      "label": "Vue.js 3.5.13 · 全局生产版",
+      "url": "https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js",
+      "hash": "c459ba7cc8db65c982589fa5d64c7ff478877e8e5b0fd75683207cec6a4e89e8"
+    }
+  ],
+  "Docker": [
+    {
+      "id": "Docker-Desktop",
+      "label": "Docker Desktop · Windows x64",
+      "url": "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe",
+      "hash": ""
+    }
   ]
 }
