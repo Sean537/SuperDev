@@ -200,7 +200,7 @@ fn install(app: &tauri::AppHandle, id: &str, url: &str, hash: &str) -> Result<Va
         size += n;
         if size - last > 1048576 {
             last = size;
-            let _ = app.emit("download", json!({"id":id,"size":size}));
+            let _ = app.emit_to("main", "download", json!({"id":id,"size":size}));
         }
     }
     drop(f);
@@ -431,8 +431,21 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
         _ => Err("Unknown operation".into()),
     }
 }
+// The separate website window is never a client of desktop services.
+fn require_workspace(window: &tauri::WebviewWindow) -> Result<()> {
+    if window.label() != "main" {
+        return Err("仅允许工作台调用本地服务".into());
+    }
+    Ok(())
+}
 #[tauri::command]
-async fn dispatch(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
+async fn dispatch(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    op: String,
+    a: Value,
+) -> Result<Value> {
+    require_workspace(&window)?;
     tauri::async_runtime::spawn_blocking(move || handle(app, op, a))
         .await
         .map_err(err)?
@@ -452,6 +465,7 @@ impl Drop for Session {
 type Sessions = Arc<Mutex<HashMap<String, Session>>>;
 #[tauri::command]
 fn terminal(
+    window: tauri::WebviewWindow,
     app: tauri::AppHandle,
     state: tauri::State<Sessions>,
     id: String,
@@ -459,6 +473,7 @@ fn terminal(
     a: Value,
 ) -> Result<()> {
     let s = |k: &str| a[k].as_str().unwrap_or("");
+    require_workspace(&window)?;
     let size = PtySize {
         rows: a["rows"].as_u64().unwrap_or(25) as u16,
         cols: a["cols"].as_u64().unwrap_or(100) as u16,
@@ -509,6 +524,7 @@ fn terminal(
             );
             let sender = app.clone();
             let tag = id.clone();
+            let (drained, output_done) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
                 let mut bytes = [0u8; 8192];
                 while let Ok(n) = reader.read(&mut bytes) {
@@ -516,7 +532,8 @@ fn terminal(
                         break;
                     }
                     if sender
-                        .emit(
+                        .emit_to(
+                            "main",
                             "pty",
                             json!({"id":tag,"generation":generation,"data":&bytes[..n]}),
                         )
@@ -525,6 +542,7 @@ fn terminal(
                         break;
                     }
                 }
+                let _ = drained.send(());
             });
             let state = state.inner().clone();
             std::thread::spawn(move || {
@@ -534,7 +552,10 @@ fn terminal(
                         map.remove(&id);
                     }
                 }
-                let _ = app.emit(
+                // Drain trailing output before the UI prints the exit status.
+                let _ = output_done.recv_timeout(std::time::Duration::from_millis(400));
+                let _ = app.emit_to(
+                    "main",
                     "ended",
                     json!({"id":id,"generation":generation,"code":code}),
                 );
@@ -546,12 +567,14 @@ fn terminal(
 }
 #[tauri::command]
 async fn test_case(
+    window: tauri::WebviewWindow,
     tool: String,
     args: Vec<String>,
     cwd: String,
     bin: String,
     input: String,
 ) -> Result<Value> {
+    require_workspace(&window)?;
     tauri::async_runtime::spawn_blocking(move||{
         let mut cmd=program(&tool);
         cmd.current_dir(cwd).env("PATH",with_bin(&bin)).args(args);
