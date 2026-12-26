@@ -128,6 +128,18 @@ void Window::smoke(){
     auto test=qEnvironmentVariable("SUPERDEV_VERIFY");
     if(!test.isEmpty()){
         QTimer::singleShot(35000,this,[]{qApp->exit(9);});
+        if(test=="setup"){
+            QTimer::singleShot(500,this,[this]{
+                auto dialog=QApplication::activeModalWidget();
+                if(!dialog)return;
+                auto chooser=dialog->findChild<QComboBox*>();
+                auto configured=QDir::fromNativeSeparators(qEnvironmentVariable("SUPERDEV_TEST_COMPILER"));
+                if(chooser&&!configured.isEmpty())chooser->setEditText(configured);
+                for(auto b:dialog->findChildren<QPushButton*>())if(b->isDefault()){b->click();return;}
+            });
+            showFirstRun();
+            qApp->exit(compiler->currentIndex()>=0?0:5);return;
+        }
         if(test=="language"){
             auto e=editor();
             e->setPlainText("struct Demo { int member; };\nint add(int a, int b) { return a+b; }\nint main(){ Demo value; value.; return add(1,2); }\n");

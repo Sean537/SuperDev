@@ -42,7 +42,6 @@ class Window : public QMainWindow {
     void settingsPage(int index=0);
     void configureCompiler(QString path);
     void loadSamples(QJsonArray data);
-    void web(QString url);
     QString defaultText()const;
     void translateUi(QWidget*);
     void updateProblems(QString text);
