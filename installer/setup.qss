@@ -1,0 +1,59 @@
+QWizard, QDialog {
+    background-color: #f5f9ff;
+    color: #17365d;
+    font: 10.5pt "Microsoft YaHei UI";
+}
+QWizardPage { background: transparent; }
+QLabel, QCheckBox, QRadioButton {
+    color: #263f5d;
+    background: transparent;
+    font: 10.5pt "Microsoft YaHei UI";
+}
+QLabel#MessageLabel {
+    padding: 8px 4px;
+    color: #25425f;
+}
+QLabel#WarningLabel, QLabel#ErrorLabel { color: #ae4026; }
+QPushButton {
+    background: #ffffff;
+    color: #1b4975;
+    border: 1px solid #bfd2e8;
+    border-radius: 7px;
+    min-width: 78px;
+    min-height: 22px;
+    padding: 6px 14px;
+    font: 10pt "Microsoft YaHei UI";
+}
+QPushButton:hover { background: #e1f0ff; border-color: #82afe0; }
+QPushButton:default, QPushButton#NextButton, QPushButton#CommitButton, QPushButton#FinishButton {
+    background: #246bbc;
+    color: white;
+    border-color: #246bbc;
+    font-weight: bold;
+}
+QPushButton:default:hover { background: #185da9; }
+QPushButton:pressed { background: #c1dffd; color: #16385c; }
+QPushButton:disabled { background: #edf3fa; color: #8495a8; border-color: #dae5f0; }
+QLineEdit, QTreeView, QListView, QTextEdit, QPlainTextEdit, QScrollArea {
+    background-color: #ffffff;
+    color: #183e66;
+    border: 1px solid #bfd2e8;
+    border-radius: 8px;
+    padding: 7px;
+    font: 10pt "Microsoft YaHei UI";
+    selection-background-color: #d6eaff;
+    selection-color: #123250;
+}
+QLineEdit:focus { border: 1px solid #287bd5; }
+QProgressBar {
+    background: #dfebfa;
+    border: 0px;
+    border-radius: 8px;
+    min-height: 20px;
+    text-align: center;
+    color: #10365e;
+}
+QProgressBar::chunk {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #89baf8, stop:1 #9bd7fa);
+    border-radius: 8px;
+}

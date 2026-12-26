@@ -3,7 +3,24 @@
     <Name>Super Dev</Name>
     <Version>@VERSION@</Version>
     <Title>Super Dev</Title>
-    <Publisher>Super Dev contributors</Publisher>
-    <StartMenuDir>Super Dev Studio</StartMenuDir>
-    <TargetDir>@HomeDir@/SuperDevStudio</TargetDir>
+    <Publisher>Sean537</Publisher>
+    <ProductUrl>https://github.com/Sean537/SuperDev</ProductUrl>
+    <StartMenuDir>Super Dev</StartMenuDir>
+    <TargetDir>@ApplicationsDirX64@/Super Dev</TargetDir>
+    <AllowSpaceInPath>true</AllowSpaceInPath>
+    <AllowNonAsciiCharacters>true</AllowNonAsciiCharacters>
+    <InstallerApplicationIcon>superdev</InstallerApplicationIcon>
+    <InstallerWindowIcon>window.png</InstallerWindowIcon>
+    <WizardStyle>Classic</WizardStyle>
+    <WizardShowPageList>false</WizardShowPageList>
+    <Watermark>sidebar.png</Watermark>
+    <WizardDefaultWidth>820</WizardDefaultWidth>
+    <WizardMinimumWidth>740</WizardMinimumWidth>
+    <TitleColor>#17365d</TitleColor>
+    <StyleSheet>setup.qss</StyleSheet>
+    <ControlScript>setup.qs</ControlScript>
+    <RunProgram>@TargetDir@/SuperDev.exe</RunProgram>
+    <RunProgramDescription>启动 Super Dev</RunProgramDescription>
+    <RepositorySettingsPageVisible>false</RepositorySettingsPageVisible>
+    <SupportsModify>false</SupportsModify>
 </Installer>

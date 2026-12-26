@@ -15,8 +15,10 @@ Super Dev 是一款以 C/C++ 为主的桌面 IDE，支持 Python 和 Web 开发�
 | 文件 | 用途 |
 | --- | --- |
 | `SuperDev-1.0.0-Portable.zip` | 完整解压到可写目录，双击 `SuperDev.exe`。移动时复制整个目录 |
-| `SuperDev-1.0.0-Setup.exe` | 使用安装向导，默认安装到用户主目录下的 SuperDevStudio |
+| `SuperDev-1.0.0-Setup.exe` | 安装向导默认选择 `C:\Program Files\Super Dev`，开始菜单中显示 Super Dev |
 | `SuperDev-1.0.0-SHA256.txt` | 在 PowerShell 中使用 `Get-FileHash .\SuperDev-1.0.0-Portable.zip` 等命令核对摘要 |
+
+安装版将用户设置、下载工具和备份存入 `%LOCALAPPDATA%\Super Dev`。便携版保存在程序目录。可在“设置 → 布局与存储”打开实际配置位置或用 ZIP 迁移。当前未提供 Windows x86、macOS 或 Linux 安装包。
 
 发行文件可在 [GitHub Releases](https://github.com/Sean537/SuperDev/releases) 或 [Gitee 发行版](https://gitee.com/sean537/SuperDev/releases) 发布后获取。自行构建的产物位于 `dist`。
 
@@ -24,7 +26,7 @@ Super Dev 是一款以 C/C++ 为主的桌面 IDE，支持 Python 和 Web 开发�
 
 1. 启动后选择主题。在“连接开发工具”中选择本机的 `g++.exe`、`clang++.exe` 或 MSVC `cl.exe`。这一页始终提供在线下载编译器的入口。
 2. 如果尚未安装，进入 **工具 → 工具中心**，选择 WinLibs GCC 和版本，确认下载。下载完成后在顶部下拉框选择编译器。
-3. 打开程序目录下的 `examples/sum.cpp`，按 **F11**。在运行面板输入 `19 23` 并回车，应显示 `sum=42`。
+3. 将程序目录中的 `examples/sum.cpp` 复制到自己可写的项目目录，打开副本后按 **F11**。在运行面板输入 `19 23` 并回车，应显示 `sum=42`。
 4. 用 **Ctrl+N** 创建源文件。初始内容可在 **设置 → 默认源** 中编辑。用 **Ctrl+Shift+P** 搜索命令。
 
 安装包不附带编译器、Python、Git 或 AI 模型。编辑器可以离线使用。下载、检查更新、洛谷和远程 AI 需要网络连接。

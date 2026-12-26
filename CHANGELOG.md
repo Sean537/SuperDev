@@ -2,6 +2,11 @@
 
 Windows x64 发行版。包含便携包、安装程序及 SHA-256 校验文件。
 
+## 安装向导
+
+- 采用浅蓝色安装界面和应用图标。默认安装到 `%ProgramFiles%\Super Dev`，开始菜单使用 Super Dev。
+- 安装版按用户存储配置、下载工具和备份。便携版仍在程序目录读写。
+
 ## 工作台更新
 
 - 欢迎页使用“创意无限 · Creative Infinite.”。引导第二步提供在线编译器下载。工具中心加入 Node.js、Vue.js 和 Docker Desktop，并显示各工具图标。

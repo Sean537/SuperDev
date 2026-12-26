@@ -64,6 +64,11 @@ Copy-Item "$data/*" $dest -Recurse -Force
 tar.exe -a -cf "$dest-Portable.zip" -C $data .
 Assert-StudioStep
 if(!$PortableOnly){
+    # This marker is exclusive to installed copies, after the portable ZIP is sealed.
+    Set-Content -LiteralPath "$data/installed.flag" -Value '1' -Encoding ascii
+    Copy-Item installer/setup.qss,installer/setup.qs,installer/sidebar.png $stage
+    Copy-Item tauri-app/src-tauri/icons/icon.ico "$stage/superdev.ico"
+    Copy-Item tauri-app/src-tauri/icons/64x64.png "$stage/window.png"
     Copy-Item installer/packages/ide/meta "$stage/packages/ide/meta" -Recurse
     $config=(Get-Content installer/config.xml -Raw).Replace('@VERSION@',$version)
     $package=(Get-Content installer/packages/ide/meta/package.xml -Raw).Replace('@VERSION@',$version)

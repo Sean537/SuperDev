@@ -25,6 +25,8 @@
 
 加 `-PortableOnly` 跳过安装器。只有已安装与锁文件匹配的前端依赖时才使用 `-SkipInstall`。打包脚本核对版本、构建 devhost、运行 CTest、Node 和 Rust 测试、生成生产前端和桌面二进制，从独立暂存目录生成发行文件。目标程序正在运行时请先退出再覆盖。
 
+打包脚本生成便携包后才把 `installed.flag` 写入安装器暂存目录。安装器使用 `@ApplicationsDirX64@` 获取系统 64 位程序目录。运行时，标记文件决定配置和工具的存储位置。不要把标记文件加入便携包。
+
 ## 开发与验证
 
 在 tauri-app 目录运行 `npm ci`、`npm run dev` 预览前端。浏览器预览不提供本地文件与进程服务。执行 `npm run build` 后运行 `node tests/visual.mjs`，通过本机 Edge 验证菜单、设置、编辑组和实时预览。截图位于 build-release/webshots。
