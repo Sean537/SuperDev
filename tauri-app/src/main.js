@@ -506,3 +506,395 @@ async function gitPanel(body){
  }
 }
 
+
+async function special(name,icon,render){
+ let found=all().find(d=>d.special&&d.name===name)
+ if(found)return focusSource(found)
+ return add({name,special:true,icon,render})
+}
+const progress=new Map()
+async function tools(){
+ dismiss()
+ await special('工具中心','Boxes',async node=>{
+  let db=(await import('./catalog.json')).default
+  const meta={
+   GCC:['CodeXml','WinLibs GCC','C / C++ 编译与 GDB 调试，适合使用 GNU 扩展的工程。','#629dff'],
+   LLVM:['Layers','LLVM-MinGW','Clang 工具链，使用 UCRT 与 libc++。','#be95ff'],
+   CMake:['Boxes','CMake','配置、生成并构建跨平台 C++ 工程。','#27b7c9'],
+   Git:['GitBranch','Git for Windows','提交、分支与版本管理。下载后手动安装。','#f68867'],
+   Qt:['AppWindow','Qt SDK','通过 Qt 官方安装器选择 Qt 版本与组件。','#55c984'],
+   Python:['Braces','Python','Python 解释器与包管理器。下载后手动安装。','#e5bc51']
+  }
+  node.innerHTML=`<div class="toolPage scroller"><div class="toolHeader"><div><h1>工具中心</h1><p>为 Windows x64 配置开发环境。压缩包校验后自动解压，安装程序需要手动启动。</p></div><button class="soft" data-act="settings">${ic('Settings2')} 环境设置</button></div><div class="toolsGrid">${Object.entries(meta).map(([key,[icon,title,hint,c]])=>`<div class="toolCard" data-tool="${key}" style="--brand:${c}"><div class="row"><span class="toolLogo">${ic(icon,26)}</span><div><h3>${title}</h3><small>${new URL(db[key][0].url).host}</small></div></div><p>${hint}</p><select>${db[key].map((v,i)=>`<option value="${i}">${esc(v.label)}  ${v.mb?' · '+v.mb+' MB':''}</option>`).join('')}</select><button class="soft download">${ic('CloudDownload')}从官方源下载</button><small class="downloadInfo"></small></div>`).join('')}</div>
+  <h3>${ic('HardDrive')} 已发现的开发工具</h3><div class="installed">${ctx.tools.map(path=>`<div>${ic('CheckCircle2',16,'success')}${esc(path)}</div>`).join('')||'尚未检测到工具'}</div></div>`
+  for(let card of $$('.toolCard',node)){
+   const button=$('.download',card),select=$('select',card),details=$('.downloadInfo',card)
+   const item=()=>db[card.dataset.tool][+select.value]
+   const update=()=>{let v=item();details.textContent=progress.get(v.id)||(v.hash?'SHA-256 校验 · '+(v.url.endsWith('.zip')?'自动解压':'仅下载'):'HTTPS 官方源 · 运行前请核对数字签名');details.title=v.url;button.dataset.id=v.id;button.disabled=progress.has(v.id)}
+   select.onchange=update;update()
+   button.onclick=async()=>{
+    const v=item()
+    if(!await ask('确认下载 '+card.dataset.tool+'？',null,v.url+'\n\n保存到 '+ctx.home+'/tools/'+v.id))return
+    progress.set(v.id,'连接中…');update();select.disabled=true
+    try{
+     let r=await api('download',v);ctx.tools=r.tools;detect();persist();compilers();toast('下载完成：'+r.path);await api('reveal',{path:r.path})
+    }finally{progress.delete(v.id);select.disabled=false;update()}
+   }
+  }
+ })
+}
+if(native)listen('download',({payload:x})=>{let text='已下载 '+Math.round(x.size/1048576)+' MB';progress.set(x.id,text);let b=$(`[data-id="${x.id}"]`);if(b)b.nextElementSibling.textContent=text})
+async function newProject(){
+ let entries=(await api('list',{path:ctx.home+'/Templates'})).filter(e=>ext(e.path)==='template')
+ let specs=await Promise.all(entries.map(async f=>{
+  let group='',spec={}
+  for(let l of (await read(f.path)).text.split(/\r?\n/)){
+   if(l.startsWith('['))group=l.slice(1,-1).toLowerCase()
+   else if(l.includes('='))spec[group+'/'+l.slice(0,l.indexOf('=')).toLowerCase()]=l.slice(l.indexOf('=')+1)
+  }
+  return spec
+ }))
+ let icons=['AppWindow','SquareTerminal','FileBox','Boxes','Folder','Layers','NotebookPen','Globe','Keyboard','Sparkles','PanelTop','MonitorPlay','Workflow','Network','Monitor']
+ const el=dialog('新建项目','FolderPlus',`<div class="pad"><div class="projectgrid">${specs.map((s,i)=>`<button data-spec="${i}" title="${esc(s['template/description'])}">${ic(icons[i],24)}${esc(s['template/name'])}</button>`).join('')}</div>
+ <p id="desc"></p><div class="row"><input id="title" value="NewProject"><select id="lang"><option>C++</option><option>C</option></select><button class="soft" id="location">${ic('FolderOpen')}选择父目录</button><div class="grow"></div><button id="create" class="primary">创建项目</button></div><small id="dest"></small></div>`)
+ let index=1,location=root
+ function update(){
+  $$('[data-spec]',el).forEach(b=>b.classList.toggle('active',+b.dataset.spec===index))
+  $('#desc').textContent=specs[index]?.['template/description']||''
+  $('#dest').textContent=location?location+'/'+$('#title').value:'将在创建时选择父目录'
+ }
+ $$('[data-spec]',el).forEach(b=>b.onclick=()=>{index=+b.dataset.spec;update()})
+ $('#title').oninput=update;$('#location').onclick=async()=>{location=await pick('folder')||location;update()};update()
+ $('#create').onclick=async()=>{
+  const title=$('#title').value.trim(),spec=specs[index],cpp=$('#lang').value==='C++'
+  if(!title||/[\/\\:*?"<>|\r\n]/.test(title)||title==='.'||title==='..')throw Error('无效项目名')
+  location ||=await pick('folder');if(!location)return
+  let path=location+'/'+title
+  await api('mkdir',{path})
+  let units=[]
+  for(let i=0;i<+spec['project/unitcount'];i++){
+    const k='unit'+i+'/'+(cpp?'cpp':'c'),name=spec[k+'name']
+    if(!name)continue
+    if(/[\\/]/.test(name)||/[\\/]/.test(spec[k]))throw Error('模板文件名无效')
+    await api('copy',{path:ctx.home+'/Templates/'+spec[k],dest:path+'/'+name});units.push(name)
+  }
+  if(spec['template/name']==='Animation Example')for(let file of ['ball.bmp','ballmask.bmp'])await api('copy',{path:ctx.home+'/Templates/'+file,dest:path+'/'+file})
+  if(spec['project/icon'])await api('copy',{path:ctx.home+'/Icons/'+spec['project/icon'],dest:path+'/'+spec['project/icon']})
+  let text=`[Project]\nName=${title}\nVer=2\nUnitCount=${units.length}\nIsCpp=${+cpp}\n`
+  for(let [k,v] of Object.entries(spec))if(k.startsWith('project/')&&k!=='project/unitcount')text+=k.slice(8)+'='+v+'\n'
+  units.forEach((f,i)=>{text+=`\n[Unit${i+1}]\nFileName=${f}\nCompileCpp=${+cpp}\nCompile=${+!ext(f).startsWith('h')}\nLink=${+!ext(f).startsWith('h')}\nPriority=1000\n`})
+  let file=path+'/'+title+'.dev';await api('save',{path:file,text:text.replaceAll('\n','\r\n')});dismiss();await open(file)
+ }
+}
+async function updateProject(edits){
+ if(!proj)return
+ proj=await api('project',{args:['update',proj.file,'','','',p.codec],input:JSON.stringify(edits)})
+ renderSide('explorer');footer()
+}
+function props(){
+ if(!proj)return toast('请先打开 .dev 项目')
+ const group={
+ '常规':['name','type','icon','iscpp','commandline','hostapplication'],
+ '编译与链接':['compiler','cppcompiler','linker','compilersettings','includes','libs','objfiles','resourceincludes','makeincludes','usecustommakefile','custommakefile'],
+ '输出':['exeoutput','objectoutput','overrideoutput','overrideoutputname','privateresource','includeversioninfo','supportxpthemes'],
+ '版本信息':['major','minor','release','build','companyname','filedescription','fileversion','productname','productversion','autoincbuildnr','syncproduct']
+ }
+ let labels={name:'项目名称',type:'项目类型',icon:'应用图标 (.ico)',iscpp:'默认 C++',commandline:'运行参数',compiler:'C 编译参数',cppcompiler:'C++ 编译参数',linker:'链接参数',compilersettings:'Dev-C++ 编译器选项',includes:'头文件目录',libs:'库目录',exeoutput:'可执行文件目录',objectoutput:'目标文件目录',overrideoutput:'覆盖输出名称',overrideoutputname:'指定输出名称',includeversioninfo:'包含版本资源',supportxpthemes:'通用控件清单',custommakefile:'Makefile 路径',usecustommakefile:'自定义 Makefile'}
+ function control(k,key){
+  let val=proj.fields[key]??(['compile','link'].includes(k)?'1':'')
+  if(k==='type')return `<select data-prop="${key}">${opt(['0','1','2','3'],val,x=>['Windows GUI','控制台','静态库','动态库'][x])}</select>`
+  if(['iscpp','compile','link','compilecpp','overrideoutput','includeversioninfo','supportxpthemes','usecustommakefile','syncproduct','autoincbuildnr'].includes(k))return `<input type="checkbox" data-prop="${key}" ${val==='1'?'checked':''}>`
+  return `<input data-prop="${key}" value="${esc(val)}">`
+ }
+ const el=dialog('项目属性 · '+proj.name,'FileCog',`<div class="pad"><div class="propBody scroller">${Object.entries(group).map(([title,keys],i)=>`<details ${i===0?'open':''}><summary>${ic(['Settings2','Hammer','FolderOpen','Info'][i])}${title}</summary>${keys.map(k=>`<label class="field"><span>${labels[k]||k}<small>${k}</small></span>${control(k,(i===3?'versioninfo/':'project/')+k)}</label>`).join('')}</details>`).join('')}
+ <details><summary>${ic('Files')}项目单元</summary><table><thead><tr><th>文件</th><th>分组</th><th>编译</th><th>C++</th><th>链接</th><th>优先级</th></tr></thead><tbody>${proj.units.map((path,i)=>`<tr><td>${esc(base(path))}</td>${['folder','compile','compilecpp','link','priority'].map(k=>`<td>${control(k,'unit'+(i+1)+'/'+k)}</td>`).join('')}</tr>`).join('')}</tbody></table></details></div><div class="end"><button class="primary" id="saveprops">保存项目</button></div></div>`)
+ $('#saveprops').onclick=async()=>{let edits={};$$('[data-prop]',el).forEach(input=>{const v=input.type==='checkbox'?String(+input.checked):input.value;if(v!==(proj.fields[input.dataset.prop]??''))edits[input.dataset.prop]=v});await updateProject(edits);dismiss();toast('项目已保存')}
+}
+async function luogu(){
+ let pid=p.pid||'P1001'
+ await special('洛谷','GraduationCap',async node=>{
+   node.innerHTML=`<div class="problembar"><input id="pid" value="${esc(pid)}"><button class="primary" id="fetch">${ic('Download',16)}获取题面</button><div class="grow"></div><button id="site">${ic('Globe')}原题</button><button id="discuss">${ic('GitPullRequest')}社区</button><button id="submit">${ic('ClipboardPaste')}复制并提交</button></div><div class="problem scroller"><div class="paper"></div></div>`
+   const paper=$('.paper',node),entry=$('#pid',node)
+   const website=url=>api('website',{url:'https://www.luogu.com.cn/'+url})
+   $('#site',node).onclick=()=>website('problem/'+pid)
+   $('#discuss',node).onclick=()=>website('discuss')
+   $('#submit',node).onclick=async()=>{
+    const files=all().filter(d=>!d.special)
+    if(!files.length)return toast('请先打开待提交的源文件')
+    const el=dialog('选择提交文件','ClipboardPaste',`<div class="pad"><p>将复制代码并打开洛谷内嵌窗口。请在官网粘贴、选择语言并确认提交。</p>${files.map(d=>`<button class="treeRow" data-submit="${d.id}">${fileIcon(d.name)}${esc(d.name)}</button>`).join('')}</div>`,'small')
+    $$('[data-submit]',el).forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(files.find(f=>f.id===+b.dataset.submit).text);dismiss();website('problem/'+pid+'#submit')})
+   }
+   const fetch=async()=>{
+    pid=entry.value.trim().toUpperCase()
+    if(!/^[A-Z0-9_]+$/.test(pid))return toast('请输入题号',true)
+    paper.innerHTML='<div class="loading">正在获取 '+esc(pid)+'…</div>'
+    try{
+      const [data,{marked},{default:purify}]=await Promise.all([api('luogu',{id:pid}),import('marked'),import('dompurify')])
+      p.pid=pid;persist()
+      const text=data.content||{}
+      paper.innerHTML=`<span class="badge">${esc(data.pid)}</span><h1>${esc(data.name)}</h1><div class="metadata">${ic('CheckCircle2')} ${esc(data.totalAccepted)} 次通过　 ${ic('ScrollText')} ${esc(data.totalSubmit)} 次提交</div>`
+      for(let [key,title] of Object.entries({background:'背景',description:'题目描述',formatI:'输入格式',formatO:'输出格式',samples:'测试样例',hint:'说明与提示'})){
+       if(key==='samples'){
+        if(data.samples?.length)paper.insertAdjacentHTML('beforeend',`<h2>测试样例</h2>${data.samples.map(([a,b],i)=>`<div class="samplePair"><div><b>输入 ${i+1}</b><pre>${esc(a)}</pre></div><div><b>输出 ${i+1}</b><pre>${esc(b)}</pre></div></div>`).join('')}<button id="useSample" class="soft">${ic('TestTube2')}导入样例测试</button>`)
+       }else if(text[key]){
+         const md=purify.sanitize(marked.parse(text[key]),{ALLOWED_TAGS:['p','br','strong','em','ul','li','ol','pre','code','blockquote','table','td','tr','thead','tbody','th','h3','sup','sub','del'],ALLOWED_ATTR:[]})
+         paper.insertAdjacentHTML('beforeend',`<h2>${title}</h2>${md}`)
+       }
+      }
+      const load=$('#useSample',paper)
+      if(load){importSamples(data.samples);load.onclick=()=>{importSamples(data.samples);showPanel('sample')}}
+    }catch(e){paper.textContent=String(e)}
+   }
+   $('#fetch',node).onclick=fetch;entry.onkeydown=e=>{if(e.key==='Enter')fetch()};fetch()
+ })
+}
+function importSamples(pairs){
+ const c=$('#cases');c.innerHTML=pairs.map((_,i)=>`<option value="${i}">样例 ${i+1}</option>`).join('')
+ c.onchange=()=>{let [a,b]=pairs[+c.value];$('#stdin').value=a;$('#expected').value=b};c.onchange()
+}
+
+
+const terms={}
+let generation=0,busy=false,aborted=false
+const pty=(id,op,a={})=>invoke('terminal',{id,op,a})
+const sendTerm=(id,data)=>native&&terms[id]?.running?pty(id,'write',{data}):null
+if(native){
+ listen('pty',({payload:q})=>{
+  let t=terms[q.id];if(!t||q.generation!==t.generation)return
+  const bytes=new Uint8Array(q.data);t.term.write(bytes)
+  if(t.debug){
+   t.debugText=(t.debugText+t.decoder.decode(bytes,{stream:true})).slice(-12000)
+   let clean=t.debugText.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g,'')
+   if(clean.includes('(gdb)')){
+    const loc=[...clean.matchAll(/ at (.+):(\d+)\r?\n/g)].at(-1)
+    if(loc){const file=loc[1].replaceAll('\\','/');open(file.includes('/')?file:(proj?.root||dir(active()?.path))+'/'+file).then(()=>view()?.go(+loc[2]))}
+    const locals=$('#locals');if(locals)locals.innerHTML=clean.split(/\r?\n/).filter(l=>l.includes(' = ')).slice(-14).map(s=>`<div class="var">${esc(s)}</div>`).join('')
+    t.debugText=''
+   }
+  }
+ })
+ listen('ended',({payload:q})=>{
+  let t=terms[q.id];if(!t||q.generation!==t.generation)return
+  t.running=false;t.term.writeln(`\r\n\x1b[${q.code?'31':'90'}m进程已结束 · 退出码 ${q.code}\x1b[0m`)
+ })
+}
+async function showPanel(id){
+ $('#bottom').hidden=false;currentPanel=id
+ $$('.panel').forEach(e=>e.hidden=e.id!==id)
+ $$('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===id))
+ if(id==='run'||id==='shell'){
+   if(!terms[id]){
+     const {create}=await import('./console')
+     terms[id]??=create($('#'+id),p,data=>sendTerm(id,data),size=>{if(native&&terms[id]?.running)pty(id,'resize',size)})
+   }
+   let t=terms[id];t.fit.fit();t.term.focus()
+   if(id==='shell'&&!t.running&&native)await launch(id,p.shell,[],root||ctx.home)
+   return t
+ }
+}
+async function launch(id,tool,args,cwd,debug=false){
+ const t=terms[id];t.generation=++generation;t.running=true;t.debug=debug;t.debugText='';t.decoder=new TextDecoder()
+ t.term.reset();t.term.writeln(`\x1b[94m❯\x1b[0m ${base(tool)} ${args.map(a=>base(a)).join(' ')}`)
+ try{await pty(id,'start',{tool,args,cwd,bin:dir(p.compiler),generation:t.generation,cols:t.term.cols,rows:t.term.rows})}
+ catch(e){t.running=false;throw e}
+ t.term.focus()
+}
+function log(text){$('#log').textContent=text;showPanel('log')}
+function diagnostics(output){
+ const body=$('#problems');body.replaceChildren()
+ for(let m of output.matchAll(/^(.+?):(\d+):(\d+):\s*(.*)$/gm)){
+  let b=document.createElement('button');b.className='treeRow'
+  b.innerHTML=ic('TriangleAlert',15,'error')+esc(base(m[1])+':'+m[2]+' · '+m[4])
+  b.onclick=async()=>{await open(m[1].replaceAll('\\','/'));view()?.go(+m[2],+m[3])}
+  body.append(b)
+ }
+ $('[data-panel=problems]').title='诊断 '+body.children.length
+}
+$('#clear').onclick=()=>{if(terms[currentPanel])terms[currentPanel].term.clear();else if(['log','problems'].includes(currentPanel))$('#'+currentPanel).replaceChildren()}
+$('#maximize').onclick=()=>$('#bottom').classList.toggle('max')
+async function saveAll(){
+ for(let d of all())if(d.dirty&&!await save(d))return false
+ return true
+}
+async function build(mode){
+ if(busy)return toast('正在构建')
+ let d=active()
+ if(d?.special||!d)d=all().find(x=>!x.special)
+ if(!d&&!proj)return toast('请先打开代码文件')
+ if(d&&['html','htm'].includes(ext(d.name)))return preview(d)
+ if(d&&!d.path&&!await save(d))return
+ if(!await saveAll())return
+ const suffix=ext(d?.name),script=suffix==='py'||suffix==='js'
+ const cwd=script?dir(d.path):proj?.root||dir(d.path)
+ if(!script&&!p.compiler)return setup(1)
+ if(terms.run?.running)await pty('run','stop')
+ busy=true;aborted=false
+ const run=$('.mainRun');run.disabled=true
+ try{
+  let tool,args=[],messages=''
+  if(script){
+   tool=suffix==='py'?p.python:p.node;args=suffix==='py'?['-u',d.path]:[d.path]
+   if(mode==='build'){args=suffix==='py'?['-m','py_compile',d.path]:['--check',d.path];let r=await exec(tool,args,cwd);log(r.out+r.error+(r.code?'':'语法检查通过'));return}
+  }else{
+   const target=proj?.file||d.path
+   if(proj&&Object.entries(proj.fields).some(([k,v])=>/(usecustommakefile|overridebuildcmd)$/.test(k)&&v==='1')&&!await ask('执行项目自定义命令？',null,'请只在信任项目来源时运行。'))return
+   const plan=await api('project',{args:['build',target,p.compiler,p.std,mode,p.codec,p.cstd,p.flags,p.cflags,p.link]})
+   if(mode!=='run'){
+    $('#problems').replaceChildren()
+    for(let step of plan.steps){
+      if(aborted)return
+      messages+=`❯ ${base(step.tool)} ${step.args.join(' ')}\n`;log(messages)
+      let r=await exec(step.tool,step.args,cwd)
+      messages+=r.out+r.error
+      diagnostics(messages)
+      if(r.code){log(messages);return toast('编译失败，请查看输出与问题面板',true)}
+    }
+    if(aborted)return
+    messages+='✓ 构建完成\n';log(messages)
+    if(mode==='build'||!plan.output||['2','3'].includes(plan.fields['project/type']))return
+   }
+   tool=plan.output;args=plan.arguments
+  }
+  if(mode==='sample'){
+   showPanel('sample');$('#actual').textContent='正在运行…'
+   let r=await api('test_case',{tool,args,cwd,bin:dir(p.compiler),input:$('#stdin').value})
+   let passed=!r.code&&r.out.trim().replaceAll('\r\n','\n')===$('#expected').value.trim()
+   $('#actual').textContent=(passed?'✓ 样例通过':'× 未通过')+'\n'+r.out+r.error
+   $('#actual').className=passed?'success':'error';return
+  }
+  if(mode==='debug'){
+   renderSide('debug');$('aside').hidden=false
+   if(suffix==='py')args=['-m','pdb',d.path]
+   else{
+    let points=all().filter(x=>x.path).flatMap(x=>[...x.points].map(n=>`break '${x.path}':${n}`))
+    let cmd=['set pagination off','set confirm off','file "'+tool+'"',...points,points.length?'run':'start','info locals']
+    const file='.superdev/debug-web.gdb'
+    await api('save',{path:cwd+'/'+file,text:cmd.join('\n')+'\n'})
+    tool=ctx.tools.find(t=>dir(t)===dir(p.compiler)&&/^gdb(\.exe)?$/.test(base(t)))||p.gdb
+    args=['-q','-x',file]
+   }
+  }
+  await showPanel('run');await launch('run',tool,args,cwd,mode==='debug')
+ }finally{run.disabled=false;busy=false}
+}
+async function preview(d=active()){
+ if(!d||!['html','htm'].includes(ext(d.name)))return toast('请打开 HTML 源文件')
+ let i=sets.findIndex(g=>g.docs.includes(d)),to=1-i
+ let found=all().find(x=>x.preview===d.id)
+ const render=async node=>{
+  node.innerHTML=`<div class="crumb">${ic('Globe')} ${esc(d.name)}<div class="grow"></div><button title="刷新预览">${ic('RefreshCw')}</button></div><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="预览"></iframe>`
+  const frame=$('iframe',node)
+  const refresh=async()=>{
+    let html=d.text
+    if(d.path){
+      for(let [full,url] of html.matchAll(/<link\b[^>]*href=["']([^"']+\.css)["'][^>]*>/gi)){
+        if(!/^[\w./ -]+$/.test(url)||url.includes('..')||url.startsWith('/'))continue
+        try{const path=dir(d.path)+'/'+url;let css=all().find(x=>x.path===path)?.text??(await read(path)).text;html=html.replace(full,'<style>'+css+'</style>')}catch{}
+      }
+    }
+    frame.srcdoc=html
+  }
+  $('button',node).onclick=refresh;refresh()
+ }
+ if(found)return focusSource(found)
+ sets[to].empty=true
+ await add({name:'预览 · '+d.name,special:true,icon:'Globe',preview:d.id,render},to)
+ focus(i)
+}
+function palette(){
+ let el=dialog('命令面板','Command','<div class="pad"><input id="command" placeholder="搜索命令或快捷键"><div id="commands" class="scroller"></div></div>','palette')
+ const entry=$('#command')
+ function update(){
+  const query=entry.value.toLowerCase()
+  $('#commands').innerHTML=Object.entries(actions).filter(([k,a])=>!['stage','unstage','rename','remove','copyPath'].includes(k)&&(a[1]+shortcut(k)+k).toLowerCase().includes(query)).map(([k,[ico,name]])=>`<button class="treeRow" data-cmd="${k}">${ic(ico)}${name}<div class="grow"></div><kbd>${esc(shortcut(k))}</kbd></button>`).join('')
+  $$('[data-cmd]',el).forEach(b=>b.onclick=()=>{dismiss();dispatch(b.dataset.cmd)})
+ }
+ entry.oninput=update;entry.onkeydown=e=>{if(e.key==='Enter')$('[data-cmd]',el)?.click()};update();entry.focus()
+}
+async function dispatch(id,info={}){
+ let d=info.doc||active(),path=info.path||d?.path,v=view()
+ if(['explorer','search','git','outline','extensions'].includes(id)){$('aside').hidden=false;return renderSide(id)}
+ if(['go','run','build','debug','sample'].includes(id))return build(id)
+ switch(id){
+ case 'new':{
+  let lang=p.defaultLang
+  const el=dialog('新建文件','FilePlus2',`<div class="pad"><div class="languages">${Object.keys(p.templates).map(x=>`<button class="soft ${x===lang?'active':''}" data-new="${x}">${fileIcon('x.'+x)}${{cpp:'C++',c:'C',py:'Python',js:'JavaScript',css:'CSS',html:'HTML'}[x]}</button>`).join('')}</div><p>初始内容可在「设置 → 默认源」中修改。</p><div class="end">${btn('defaults',true)}<div class="grow"></div><button id="newDefault" class="primary">创建 ${esc(lang.toUpperCase())} 文件</button></div></div>`,'small')
+  const create=async lang=>{dismiss();let doc=await add({name:`未命名${serial+1}.${lang}`,text:p.templates[lang],dirty:true});if(info.folder){let path=await pick('save',doc.name,info.folder);if(path){doc.path=path;doc.name=base(path);await save(doc)}}}
+  $$('[data-new]',el).forEach(b=>b.onclick=()=>create(b.dataset.new));$('#newDefault').onclick=()=>create(lang);$('#newDefault').focus();break
+ }
+ case 'open':return open(info.path||await pick())
+ case 'folder':{let path=await pick('folder');if(path){root=path;proj=null;opened.clear();footer();renderSide('explorer')}break}
+ case 'save':return save(d)
+ case 'saveAs':return save(d,true)
+ case 'saveAll':return saveAll()
+ case 'close':return closeDoc(d)
+ case 'allClose':for(let f of all()){await closeDoc(f);if(all().includes(f))break}break
+ case 'move':{
+  if(info.path){d=all().find(x=>x.path===info.path);if(!d)return open(info.path,1-current)}
+  if(!d)return
+  let from=sets.findIndex(g=>g.docs.includes(d))
+  if(!from&&sets[0].docs.length===1&&!sets[1].docs.length)return split()
+  await moveDoc(d,1-from);normalize();break
+ }
+ case 'vertical':case 'split':return split(id==='vertical')
+ case 'preview':return preview()
+ case 'welcome':return special('欢迎使用','House',node=>welcome(node,0))
+ case 'sidebar':$('aside').hidden=!$('aside').hidden;break
+ case 'panel':if($('#bottom').hidden)return showPanel(currentPanel);$('#bottom').hidden=true;break
+ case 'palette':return palette()
+ case 'settings':return settings()
+ case 'defaults':return settings('defaults')
+ case 'setup':return setup()
+ case 'tools':return tools()
+ case 'luogu':return luogu()
+ case 'refresh':return renderSide()
+ case 'shell':return showPanel('shell')
+ case 'stop':aborted=true;if(native)await pty(currentPanel==='shell'?'shell':'run','stop');break
+ case 'project':return newProject()
+ case 'props':return props()
+ case 'add':{if(!proj)return props();let f=await pick();if(f)await updateProject({'+file':f});break}
+ case 'remove':return updateProject({'-file':path})
+ case 'unload':proj=null;renderSide('explorer');footer();break
+ case 'rename':{
+  if(proj?.units.includes(path))return toast('项目文件请先从项目中移除再重命名')
+  let name=await ask('重命名文件',base(path));if(!name||/[\\/]/.test(name))return
+  let dest=dir(path)+'/'+name;await api('rename',{path,dest});let file=all().find(x=>x.path===path)
+  if(file){file.name=name;file.path=dest;tabUI()}renderSide();break
+ }
+ case 'reveal':return api('reveal',{path:info.folder||dir(path)||root})
+ case 'copyPath':return navigator.clipboard.writeText(path||root)
+ case 'init':if(!root)return toast('请先打开文件夹');await git('init');renderSide('git');break
+ case 'commit':{let text=$('#message')?.value||await ask('提交已暂存的更改');if(!text)return;log(await git('commit','-m',text));renderSide('git');break}
+ case 'stage':case 'unstage':await git(...(id==='stage'?['add']:['restore','--staged']),'--',info.file);renderSide('git');break
+ case 'changes':log(await git('diff',...(info.staged?['--cached']:[]),...(info.file?['--',info.file]:[])));break
+ case 'copy':case 'cut':case 'paste':if(v){v.focus();if(id==='paste')v.dispatch(v.state.replaceSelection(await navigator.clipboard.readText()));else document.execCommand(id)}break
+ case 'goto':{let n=await ask('转到行','1');if(n&&v)v.go(+n||1);break}
+ case 'definition':case 'implementation':return navigate(id==='implementation')
+ case 'format':{
+  if(!v||!d)return;const text=d.text
+  const r=await exec(p.format,['-style=LLVM','-assume-filename='+d.name],root,text)
+  if(r.code||!r.out)throw Error(r.error||'格式化失败')
+  if(text===d.text&&view()===v)v.dispatch({changes:{from:0,to:v.state.doc.length,insert:r.out}})
+  break
+ }
+ case 'continue':case 'step':case 'into':case 'out':return sendTerm('run',({continue:'continue',step:'next',into:'step',out:'finish'})[id]+'\r')
+ case 'point':if(d&&v){let n=d.line||1;d.points.has(n)?d.points.delete(n):d.points.add(n);v.configure();renderSide('debug')}break
+ default:v?.run(id)
+ }
+}
+if(native){
+ const win=getCurrentWindow()
+ let closing=false
+ await win.onCloseRequested(async e=>{
+  e.preventDefault();if(closing)return;closing=true
+  try{
+   for(let d of all())if(!await discard(d))return
+   await persist();for(let [id,t] of Object.entries(terms))if(t.running)await pty(id,'stop')
+   await win.destroy()
+  }finally{closing=false}
+ })
+}
+await display(0);renderSide('explorer')
+for(let path of ctx.args)await open(path.replaceAll('\\','/'))
+if(!p.guided)setup()
+

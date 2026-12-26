@@ -233,9 +233,34 @@ fn terminal(app:tauri::AppHandle,state:tauri::State<Sessions>,id:String,op:Strin
     }
     Ok(())
 }
+#[tauri::command]
+async fn test_case(tool:String,args:Vec<String>,cwd:String,bin:String,input:String)->Result<Value>{
+    tauri::async_runtime::spawn_blocking(move||{
+        let mut cmd=program(&tool);
+        cmd.current_dir(cwd).env("PATH",with_bin(&bin)).args(args);
+        let mut proc=cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(err)?;
+        let mut writer=proc.stdin.take().unwrap();
+        std::thread::spawn(move||{let _=writer.write_all(input.as_bytes());});
+        let stdout=proc.stdout.take().unwrap();let stderr=proc.stderr.take().unwrap();
+        let read=|mut stream:Box<dyn Read+Send>|std::thread::spawn(move||{
+            let mut b=vec![];let _=stream.by_ref().take(1048577).read_to_end(&mut b);String::from_utf8_lossy(&b).into_owned()
+        });
+        let out=read(Box::new(stdout));let errors=read(Box::new(stderr));
+        let now=std::time::Instant::now();
+        loop{
+            if let Some(status)=proc.try_wait().map_err(err)?{
+                let text=out.join().unwrap_or_default();
+                if text.len()>1048576{return Err("输出超限".into());}
+                return Ok(json!({"code":status.code().unwrap_or(1),"out":text,"error":errors.join().unwrap_or_default()}))
+            }
+            if now.elapsed().as_secs()>=5{let _=proc.kill();let _=proc.wait();return Err("超过 5 秒时限".into());}
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+    }).await.map_err(err)?
+}
 fn main(){
     tauri::Builder::default()
         .manage(Sessions::default())
-        .invoke_handler(tauri::generate_handler![dispatch,terminal])
+        .invoke_handler(tauri::generate_handler![dispatch,terminal,test_case])
         .run(tauri::generate_context!()).expect("Super Dev failed to start");
 }
