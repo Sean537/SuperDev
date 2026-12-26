@@ -17,7 +17,7 @@ Window::Window(){
     brand->setSource(QUrl("qrc:/ui/Brand.qml"));
     bar->addWidget(brand);
     auto file=menuBar()->addMenu("文件(&F)");
-    bar->addAction(action(file,"新建","Ctrl+N",[this]{add({},sourceTemplate);}));
+    bar->addAction(action(file,"新建","Ctrl+N",[this]{add({},defaultText());}));
     action(file,"新建项目…","Ctrl+Shift+N",[this]{newProject();});
     bar->addAction(action(file,"打开","Ctrl+O",[this]{
         auto paths=QFileDialog::getOpenFileNames(this,"打开",folder(),"源码和项目 (*.dev *.cpp *.h *.hpp *.c *.cc *.cxx *.rc *.s);;所有文件 (*)");
@@ -54,7 +54,7 @@ Window::Window(){
         c.endEditBlock();
     });
     auto view=menuBar()->addMenu("视图(&V)");
-    action(view,"资源管理器","Ctrl+B",[this]{tree->setVisible(tree->isHidden());});
+    action(view,"资源管理器","Ctrl+B",[this]{side->setVisible(side->isHidden());});
     action(view,"输出面板","Ctrl+J",[this]{bottom->setVisible(bottom->isHidden());});
     action(view,"全屏","Ctrl+Shift+F11",[this]{isFullScreen()?showNormal():showFullScreen();});
     auto run=menuBar()->addMenu("运行(&R)");
@@ -96,13 +96,14 @@ Window::Window(){
     action(run,"启动终端","Ctrl+\x60",[this]{shell();});
     auto panels=new QSplitter;
     auto work=new QSplitter(Qt::Vertical);
-    panels->addWidget(tree);panels->addWidget(work);panels->setStretchFactor(1,1);
-    work->addWidget(tabs);work->addWidget(bottom);work->setStretchFactor(0,1);
+    panels->addWidget(side);panels->addWidget(work);panels->setStretchFactor(1,1);
+    split->addWidget(tabs);work->addWidget(split);work->addWidget(bottom);work->setStretchFactor(0,1);
     panels->setSizes({230,990});work->setSizes({540,180});
     setCentralWidget(panels);
     tree->setHeaderHidden(true);
     connect(tree,&QTreeWidget::itemActivated,this,[this](QTreeWidgetItem *item){
         auto path=item->data(0,Qt::UserRole).toString();
+        if(QFileInfo(path).isDir())return;
         if(!path.isEmpty())open(path);
         else if(item->data(0,Qt::UserRole+1).isValid())tabs->setCurrentIndex(item->data(0,Qt::UserRole+1).toInt());
     });
@@ -145,9 +146,16 @@ Window::Window(){
         if(queue.isEmpty()) print(QString("\n[进程结束，退出码 %1]\n").arg(code));
         else next();
     });
+    problems->setHeaderLabels({trUI("诊断","Diagnostics"),trUI("文件","File"),trUI("行","Line")});
+    problems->header()->setSectionResizeMode(0,QHeaderView::Stretch);
+    bottom->addTab(problems,trUI("问题","Problems"));
+    setupWorkspace(view,run);
+    bar->addSeparator();bar->addAction(glyph("split"),trUI("分栏","Split"),this,&Window::splitEditor);
     tools();
-    add({},sourceTemplate);
+    add({},defaultText());
     print("Super Dev   /   F11 编译运行    ·    Ctrl + 反引号 启动终端\n");
+    applySettings();
+    if(english)translateUi(this);
     if(!QFileInfo(config).isWritable()) warn("配置目录不可写，请将程序移到可写目录。");
 }
 int main(int argc,char **argv){

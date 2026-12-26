@@ -4,7 +4,13 @@ void Window::refresh(){
     updateMirror();parseTimer.start(100);
     setWindowTitle((project.file.isEmpty()?tabs->tabText(tabs->currentIndex()):project.name)+" — Super Dev");
     tree->clear();
-    auto group=new QTreeWidgetItem(tree,QStringList{project.file.isEmpty()?"打开的文件":project.name+"   ·   DEV"});
+    auto group=new QTreeWidgetItem(tree,QStringList{project.file.isEmpty()?trUI("打开的文件","Open editors"):project.name+"   ·   DEV"});
+    group->setIcon(0,glyph("folder","#629bff"));
+    if(!workspace.isEmpty()){
+        auto root=new QTreeWidgetItem(tree,QStringList{QFileInfo(workspace).fileName()});
+        root->setIcon(0,glyph("folder","#629bff"));root->setData(0,Qt::UserRole,workspace);
+        root->setData(0,Qt::UserRole+3,true);root->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);root->setExpanded(true);
+    }
     QStringList files=project.units;
     if(project.file.isEmpty())for(int i=0;i<tabs->count();i++) files<<editor(i)->file;
     QMap<QString,QTreeWidgetItem*> folders;
@@ -16,10 +22,10 @@ void Window::refresh(){
             if(!folders.contains(dir)) folders[dir]=new QTreeWidgetItem(parent,QStringList{sub});
         }
         auto item=new QTreeWidgetItem(folders[dir],QStringList{files[i].isEmpty()?tabs->tabText(i):QFileInfo(files[i]).fileName()});
-        item->setData(0,Qt::UserRole,files[i]);item->setToolTip(0,files[i]);
+        item->setIcon(0,glyph("code","#629bff"));item->setData(0,Qt::UserRole,files[i]);item->setToolTip(0,files[i]);
         item->setData(0,Qt::UserRole+1,i);
     }
-    tree->expandAll();
+    group->setExpanded(true);if(workspace.isEmpty())tree->expandAll();
     auto c=editor()->textCursor();
     position->setText(QString("行 %1    列 %2      UTF-8    %3").arg(c.blockNumber()+1).arg(c.positionInBlock()+1).arg(editor()->crlf?"CRLF":"LF"));
     statusBar()->showMessage(project.file.isEmpty()?editor()->file:"项目   "+project.file);
