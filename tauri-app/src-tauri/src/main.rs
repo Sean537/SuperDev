@@ -277,6 +277,23 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
             cmd.spawn().map_err(err)?;
             Ok(Value::Null)
         }
+        "fonts"=>{
+          #[cfg(windows)]
+          let output=program("powershell.exe").args(["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Add-Type -AssemblyName System.Drawing; (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object {$_.Name}"]).output().map_err(err)?;
+          #[cfg(not(windows))]
+          let output=program("fc-list").args(["--format=%{family[0]}\\n"]).output().map_err(err)?;
+          if !output.status.success(){return Err("无法枚举系统字体".into())}
+          Ok(json!(String::from_utf8_lossy(&output.stdout).lines().filter(|v|!v.is_empty()).collect::<std::collections::BTreeSet<_>>()))
+        }
+        "exportPrefs"=>{
+          if !s("path").to_lowercase().ends_with(".zip"){return Err("请选择 ZIP 文件".into())}
+          let bytes:Vec<u8>=serde_json::from_value(a["bytes"].clone()).map_err(err)?;
+          atomic(p,&bytes)?;Ok(Value::Null)
+        }
+        "importPrefs"=>{
+          if fs::metadata(p).map_err(err)?.len()>8_000_000{return Err("设置压缩包超过 8 MB".into())}
+          Ok(json!(fs::read(p).map_err(err)?))
+        }
         "prefs" => {
             atomic(&config(), &serde_json::to_vec_pretty(&a).map_err(err)?)?;
             Ok(Value::Null)

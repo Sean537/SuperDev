@@ -960,7 +960,28 @@ async function settings(page = 'look', lang = p.defaultLang) {
       field('sideWidth', '侧栏宽度', '也可拖动侧栏边缘调整。', 'number') +
       field('bottomHeight', '面板高度', '终端、样例测试和输出共用。', 'number') +
       `<button class="soft" id="config">${ic('FolderOpen')}打开配置目录</button> ${btn('setup', true, 'soft')}`
-  if ($('#config')) $('#config').onclick = () => api('reveal', { path: ctx.home + '/config' })
+  if(page==='look')import('./preferences').then(m=>{if(el.isConnected)m.fontPicker($('[data-key=font]',el),api)})
+  if ($('#config')){
+    $('#config').onclick=()=>api('reveal',{path:ctx.home+'/config'})
+    fields.insertAdjacentHTML('beforeend',`<div class="row configBtns"><button id="exportPrefs" class="soft">${ic('Download')}导出设置 ZIP</button><button id="importPrefs" class="soft">${ic('FolderOpen')}导入设置 ZIP</button></div><p>包含主题、默认源、扩展和工具路径。不会包含最近文件、密钥、备份或浏览器数据。</p>`)
+    $('#exportPrefs').onclick=async()=>{
+      const path=await pick('save','SuperDev-settings.zip',ctx.home)
+      if(!path)return
+      const {pack}=await import('./preferences')
+      await api('exportPrefs',{path:/\.zip$/i.test(path)?path:path+'.zip',bytes:Array.from(pack(p))})
+      toast('设置已导出')
+    }
+    $('#importPrefs').onclick=async()=>{
+      const path=await pick('file','',ctx.home)
+      if(!path)return
+      const {unpack}=await import('./preferences')
+      const prefs=unpack(await api('importPrefs',{path}),p)
+      if(!await ask('应用此配置？',null,'会替换本机设置、可执行工具路径和 AI 接口。请仅导入可信的备份。原设置保存在 config/studio.before-import.json。'))return
+      await api('save',{path:ctx.home+'/config/studio.before-import.json',text:JSON.stringify(p,null,2)})
+      Object.assign(p,prefs);detect();await persist();theme();compilers()
+      sets.forEach(g=>g.view?.configure());settings('layout');toast('已导入设置，新终端使用导入的配置')
+    }
+  }
   bindThemes(el)
   $$('[data-lang]').forEach((b) => (b.onclick = () => settings(page, b.dataset.lang)))
   if ($('#resetSource'))

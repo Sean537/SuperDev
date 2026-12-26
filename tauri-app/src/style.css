@@ -1894,3 +1894,4 @@ iframe {
 .markdown.paper{flex:1;margin:0 auto;padding:24px 0;user-select:text}.markdown a{color:var(--accent)}.markdown.paper h1{font-size:1.8em}.cm-editor .cm-foldGutter{cursor:pointer;color:var(--accent)}
 
 #terminalTabs,.shellTab{display:flex;align-items:center;gap:4px}#terminalTabs{overflow-x:auto;padding:3px 12px;min-height:34px;flex:none;border-bottom:1px solid var(--divider)}.shellTab{border-radius:6px;color:var(--muted);flex:none}.shellTab.active{color:var(--accent);background:var(--wash)}.shellTab button{font-size:12px;padding:5px 7px}.console.panel{overflow:hidden}
+.fontPicker{position:fixed;z-index:180;box-shadow:var(--shadow);border-radius:12px;padding:8px;border:1px solid var(--border);background:var(--panel)}.fontPicker input,.fontPicker button{width:100%}.fontPicker .scroller{height:246px;margin-top:6px}.fontPicker button{font-size:16px;justify-content:flex-start}.configBtns{margin-top:18px;gap:12px}
