@@ -87,8 +87,11 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
     auto target=get("overrideoutput")=="1"?get("overrideoutputname"):base+suffix;
     output=QDir(path(get("exeoutput","."))).absoluteFilePath(target.replace('\\','/'));
     output=QDir::cleanPath(output);
-    if(target.isEmpty()||QFileInfo(output)==QFileInfo(file))return "无效输出路径";
-    for(auto src:units)if(QFileInfo(output)==QFileInfo(src))return "输出不能覆盖源文件";
+    auto sameOutput=[&](const QString &source){
+        return output==source || (QFile::exists(output)&&QFileInfo(output)==QFileInfo(source));
+    };
+    if(target.isEmpty()||sameOutput(file))return "无效输出路径";
+    for(auto src:units)if(sameOutput(src))return "输出不能覆盖源文件";
     auto obj=get("objectoutput");
     auto folder=path(obj.isEmpty()?".superdev/"+base:obj);
     if(!QDir().mkpath(folder)||!QDir().mkpath(QFileInfo(output).absolutePath())) return "无法创建输出目录";

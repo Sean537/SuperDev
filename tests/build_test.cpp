@@ -1,5 +1,5 @@
 #include "../src/build.h"
-#define CHECK(x) if(!(x)) { qCritical()<<#x; return __LINE__; }
+#define CHECK(x) if(!(x)) { fprintf(stderr,"Failed: %s\n",#x); return __LINE__; }
 int main(int argc,char**argv){
     QCoreApplication app(argc,argv);
     Project p;
