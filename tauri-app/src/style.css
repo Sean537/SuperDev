@@ -1708,3 +1708,4 @@ iframe {
 @media(max-width:1000px){.menurow .command{display:none}.windowButtons button{width:38px}}
 
 .dialog.help{width:min(520px,92vw)}.helpContent .product{display:flex;align-items:center;gap:15px;padding:6px 0 21px}.product h2{margin:0 0 5px}.urlRow{display:grid;grid-template-columns:84px 1fr 18px;width:100%;text-align:left;padding:13px 8px;border-top:1px solid var(--divider);font-size:14px}.urlRow span{color:var(--accent);overflow-wrap:anywhere}.helpContent small{overflow-wrap:anywhere}.helpContent p{line-height:1.8}
+.cm-editor .aiGhost{color:var(--muted);opacity:.83;white-space:pre-wrap;font-style:italic;pointer-events:none}.aiGuide{padding:16px 18px;background:var(--panel);border-radius:10px}.aiGuide b{display:flex;gap:9px;color:var(--accent)}.prefnav{overflow:auto}.prefbody{min-width:0}.field select{min-width:0;text-overflow:ellipsis}

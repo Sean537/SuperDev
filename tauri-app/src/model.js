@@ -192,11 +192,13 @@ export const groups = {
     'sample',
   ],
   gitMenu: ['Git', 'git', 'init', 'changes', 'commit'],
-  toolsMenu: ['工具', 'tools', 'assistant', 'extensions', 'luogu', 'defaults', 'settings'],
+  aiMenu:['AI','aiComplete','assistant','agent','-','aiSettings'],
+  toolsMenu: ['工具', 'tools', 'extensions', 'luogu', 'defaults', 'settings'],
   helpMenu:['帮助','about','contact','repos','-','updates'],
 }
 export const actions = {
   about:['Info','关于 Super Dev'],contact:['Share2','联系作者'],repos:['GitBranch','项目网址'],updates:['CloudDownload','检查更新'],
+  aiComplete:['Sparkles','AI 代码补全','Ctrl+Alt+Space'],agent:['Files','文件 Agent','Ctrl+Alt+A'],aiSettings:['Settings2','AI 助手设置'],
   assistant: ['Sparkles', 'AI 代码修改'],
   configure: ['Settings2', '配置 CMake 工程'],
   cmakeBuild: ['Boxes', '构建 CMake 工程'],

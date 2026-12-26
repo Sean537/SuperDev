@@ -1,4 +1,5 @@
 import './style.css'
+import {configureAI,requestAI,complete} from './ai'
 import {profiles,terminalPlan} from './terminalProfile'
 import {version} from '../package.json'
 import { invoke, isTauri } from '@tauri-apps/api/core'
@@ -339,7 +340,7 @@ document.addEventListener(
       (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') +
       (e.altKey ? 'Alt+' : '') +
       (e.shiftKey ? 'Shift+' : '') +
-      (e.key.length === 1 ? e.key.toUpperCase() : e.key)
+      (e.code==='Space'?'Space':e.key.length === 1 ? e.key.toUpperCase() : e.key)
     const act = Object.keys(actions).find((k) => shortcut(k).toLowerCase() === key.toLowerCase())
     if (
       !act ||
@@ -444,7 +445,7 @@ async function display(i = 0, d = null, grab = true) {
         popup(
           [
             'definition',
-            'implementation',
+            'implementation','aiComplete','assistant','agent',
             '-',
             'cut',
             'copy',
@@ -781,7 +782,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
     keys: ['Keyboard', '键盘快捷键', '点选快捷键并按下新的组合键。'],
     layout: ['PanelLeft', '布局与存储', '配置保存在程序的 config 目录。'],
   }
-  pages.assistant = ['Sparkles', 'AI 助手', '兼容 Chat Completions 接口。每次发送前都需要确认。']
+  pages.assistant = ['Sparkles', 'AI 助手', '使用兼容 Chat Completions 的服务。仅在主动调用时发送代码。']
   let [icon, name, help] = pages[page]
   const el = dialog(
     '设置',
@@ -886,11 +887,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
         '启用 C/C++ 补全、声明、定义与签名。额外占用内存，空闲 25 秒后自动退出。',
         'check',
       ) + field('clangd', 'clangd 路径', '可使用 LLVM 或 Qt Creator 随附的 clangd。', 'path')
-  if (page === 'assistant')
-    fields.innerHTML =
-      field('endpoint', '服务地址', '支持 HTTPS 和本机 HTTP。') +
-      field('model', '模型', '填写所用服务提供的模型名称。') +
-      '<p>密钥通过 SUPERDEV_AI_KEY 环境变量提供。仅当此页地址与 SUPERDEV_AI_URL 一致时使用该密钥。未设置地址变量时，仅向默认 OpenAI 接口提供密钥。修改环境变量后请重启。</p>'
+  if(page==='assistant')configureAI(fields,p,field,persist)
   if (page === 'keys') {
     fields.innerHTML =
       Object.entries(actions)
@@ -2213,7 +2210,7 @@ async function assistant(d) {
   )
   if (!task?.trim()) return
   toast('正在生成修改…')
-  const result = await api('suggest', { source, task, endpoint: p.endpoint, model: p.model })
+  const result = await requestAI(api,p,{source,task})
   if (!all().includes(d) || source !== d.text) return toast('文件已改变，已丢弃建议')
   const el = dialog(
     '修改预览 · ' + d.name,
@@ -2344,6 +2341,8 @@ async function dispatch(id, info = {}) {
       return tools()
     case 'about':case 'contact':case 'repos':case 'updates':
       return (await import('./help')).help(id,{dialog,api,version,actions})
+    case 'aiComplete':return complete({v,d,p,ask,toast,api,view})
+    case 'aiSettings':return settings('assistant')
     case 'assistant':
       return assistant(d)
     case 'luogu':

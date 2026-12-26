@@ -1,11 +1,9 @@
 import { basicSetup } from 'codemirror'
-import { EditorView, keymap, gutter, GutterMarker, ViewPlugin } from '@codemirror/view'
-import { EditorState, Compartment } from '@codemirror/state'
+import { EditorView, keymap, gutter, GutterMarker, WidgetType, Decoration } from '@codemirror/view'
+import { EditorState, Compartment, StateEffect, StateField, Prec } from '@codemirror/state'
 import { indentWithTab, undo, redo, indentMore, indentLess, toggleComment } from '@codemirror/commands'
 import { openSearchPanel, findNext } from '@codemirror/search'
 import {
-  autocompletion,
-  completeFromList,
   snippetCompletion,
   startCompletion,
 } from '@codemirror/autocomplete'
@@ -58,6 +56,21 @@ class Dot extends GutterMarker {
   }
 }
 const dot = new Dot()
+const proposal=StateEffect.define()
+class Ghost extends WidgetType{
+ constructor(text){super();this.text=text}
+ toDOM(){const span=document.createElement('span');span.className='aiGhost';span.textContent=this.text;return span}
+}
+const suggestion=StateField.define({
+ create:()=>null,
+ update(current,tr){
+   const effect=tr.effects.find(e=>e.is(proposal))
+   if(effect)return effect.value
+   return tr.docChanged||tr.selection?null:current
+ },
+ provide:field=>EditorView.decorations.from(field,value=>value?
+   Decoration.set([Decoration.widget({widget:new Ghost(value.text),side:1}).range(value.pos)]):Decoration.none)
+})
 const settings = new Compartment()
 function options(p) {
   return [
@@ -135,7 +148,13 @@ export function create(parent, doc, p, onChange = () => {}, action = () => {}) {
       EditorState.create({
         doc: doc.text || '',
         extensions: [
-          marks,
+          marks,suggestion,
+          Prec.highest(keymap.of([{key:'Tab',run:v=>{
+            const item=v.state.field(suggestion)
+            if(!item)return false
+            v.dispatch({changes:{from:item.pos,insert:item.text},selection:{anchor:item.pos+item.text.length},scrollIntoView:true})
+            return true
+          }},{key:'Escape',run:v=>{if(!v.state.field(suggestion))return false;v.dispatch({effects:proposal.of(null)});return true}}])),
           basicSetup,
           syntaxHighlighting(highlight),
           settings.of(options(p)),
@@ -191,6 +210,7 @@ export function create(parent, doc, p, onChange = () => {}, action = () => {}) {
         ],
       }),
   })
+  view.suggest=text=>view.dispatch({effects:proposal.of({text,pos:view.state.selection.main.head})})
   view.go = (n, col = 1) => {
     let line = view.state.doc.line(Math.min(Math.max(1, n), view.state.doc.lines))
     let anchor = Math.min(line.to, line.from + col - 1)
