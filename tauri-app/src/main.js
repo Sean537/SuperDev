@@ -33,7 +33,7 @@ function detect(){
 detect()
 let saving=Promise.resolve()
 const persist=()=>saving=saving.catch(()=>{}).then(()=>api('prefs',p))
-const btn=(id,text=false,cls='')=>{const [icon,name,key]=actions[id];return `<button class="${cls}" data-act="${id}" title="${name} ${key||''}" aria-label="${name}">${ic(icon,cls.includes('nav')?22:18)}${text?name:''}</button>`}
+const btn=(id,text=false,cls='')=>{const [icon,name,key]=actions[id];return `<button class="${cls}" data-act="${id}" title="${name} ${esc(shortcut(id))}" aria-label="${name}">${ic(icon,cls.includes('nav')?22:18)}${text?name:''}</button>`}
 const opt=(list,selected,fn=x=>x)=>list.map(x=>`<option value="${esc(x)}" ${selected===x?'selected':''}>${esc(fn(x))}</option>`).join('')
 const toolName=x=>x?base(dir(dir(x)))+' · '+base(x).replace(/\.exe$/i,''):'选择编译器'
 const pick=(kind='file',name='',path=root)=>api('pick',{kind,name,path})
@@ -128,16 +128,17 @@ document.addEventListener('click',e=>{
  if(!b)return
  let {menu,act,panel}=b.dataset
  if(menu){let r=b.getBoundingClientRect();popup(groups[menu].slice(1),r.x,r.bottom+4);return}
+ if(act==='debug'&&b.classList.contains('nav')){$('aside').hidden=false;return renderSide('debug')}
  if(act){let info=b.closest('#popup')?context:{};$('#popup')?.remove();dispatch(act,info)}
  if(panel)showPanel(panel)
 })
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){ $('#popup')?.remove();$('[data-dismiss]')?.click();return}
- if($('.dialog')||e.target.matches('input,textarea,select')&&!e.target.closest('.cm-editor')||e.target.closest('.xterm')&&!(e.key.startsWith('F')||e.ctrlKey&&e.key==='j'))return
+ if($('.dialog')||e.target.matches('input,textarea,select')&&!e.target.closest('.cm-editor,.xterm')&&!e.key.startsWith('F')||e.target.closest('.xterm')&&!(e.key.startsWith('F')||e.ctrlKey&&e.key==='j'))return
  let key=(e.ctrlKey||e.metaKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+(e.key.length===1?e.key.toUpperCase():e.key)
  const act=Object.keys(actions).find(k=>shortcut(k).toLowerCase()===key.toLowerCase())
  if(!act||['undo','redo','copy','paste','cut','find','replace','comment'].includes(act)&&e.target.closest('.cm-editor'))return
- e.preventDefault();e.stopPropagation();dispatch(act)
+ e.preventDefault();e.stopPropagation();if(act==='new')return add({name:'未命名'+(serial+1)+'.'+p.defaultLang,text:p.templates[p.defaultLang],dirty:true});dispatch(act)
 },true)
 function recent(path){
  if(!path)return
@@ -176,7 +177,8 @@ async function display(i=0,d=null,grab=true){
  let {create}=await code()
  if(g.active!==d||g.view)return
  node.innerHTML=`<div class="crumb">${ic('Folder',14)}${esc(base(dir(d.path))||'未保存')} ${ic('ChevronRight',14)}${fileIcon(d.name)}${esc(d.name)}<div class="grow"></div>${['html','htm'].includes(ext(d.name))?btn('preview',true):''}</div><div class="editor"></div>`
- g.view=create($('.editor',node),d,p,()=>{if(!$('[data-tab="'+d.id+'"] .dirty'))tabUI()},(kind,data)=>{
+ g.view=create($('.editor',node),d,p,()=>{if(!$('[data-tab="'+d.id+'"] .dirty'))tabUI()
+  if(/\.(html?|css)$/i.test(d.name))for(const g of sets)if(g.active?.preview)g.active.update?.()},(kind,data)=>{
   let index=sets.findIndex(x=>x.active===d)
   if(index<0)return
   if(kind==='focus')focus(index)
@@ -228,7 +230,9 @@ async function discard(d){
  return r==='skip'||r==='save'&&await save(d)
 }
 async function closeDoc(d=active()){
- if(!d||!await discard(d))return
+ if(!d||!all().includes(d)||!await discard(d))return
+ const associated=all().find(x=>x.preview===d.id)
+ if(associated)await closeDoc(associated)
  const i=sets.findIndex(g=>g.docs.includes(d)),g=sets[i],idx=g.docs.indexOf(d)
  g.docs.splice(idx,1)
  if(g.active===d){if(i&&!g.docs.length)g.empty=false;await display(i,g.docs[idx]||g.docs.at(-1)||null)}
@@ -506,8 +510,10 @@ async function git(...args){
 async function gitPanel(body){
  if(!root){body.innerHTML=`<div class="emptySide">${ic('FolderGit2',36)}请先打开工作目录${btn('folder',true,'primary')}</div>`;return}
  let status
- try{status=await git('status','-sb','--untracked-files=normal')}catch(e){body.innerHTML=`<p>${esc(e.message)}</p>${btn('init',true,'soft')}`;return}
+ try{status=await git('-c','status.relativePaths=false','status','-sb','--untracked-files=normal')}catch(e){body.innerHTML=`<p>${esc(e.message)}</p>${btn('init',true,'soft')}`;return}
  let [head,...rows]=status.trimEnd().split(/\r?\n/)
+ if(!body.isConnected)return
+ const repo=(await git('rev-parse','--show-toplevel')).trim().replaceAll('\\','/')
  if(!body.isConnected)return
  $('#branch').textContent=head.slice(3).split('...')[0]
  body.innerHTML=`<div class="gitBranch">${ic('GitBranch',18)}${esc($('#branch').textContent)}</div><input id="message" placeholder="提交说明"><button class="primary" data-act="commit">${ic('Check')}提交已暂存更改</button>
@@ -515,8 +521,8 @@ async function gitPanel(body){
  for(let row of rows){
    let file=row.slice(3).split(' -> ').pop().replace(/^"|"$/g,''),staged=![' ','?'].includes(row[0])
    let b=document.createElement('button');b.className='treeRow';b.innerHTML=fileIcon(file)+`<span>${esc(base(file))}</span><small class="status${esc(row.trim()[0])}">${esc(row.slice(0,2))}</small>`;b.title=file
-   b.onclick=()=>open(root+'/'+file)
-   b.oncontextmenu=e=>{e.preventDefault();popup(['changes',...(staged?['unstage']:[]),...(row[1]!==' '?['stage']:[])],e.clientX,e.clientY,{file,staged})}
+   b.onclick=()=>open(repo+'/'+file)
+   b.oncontextmenu=e=>{e.preventDefault();popup(['changes',...(staged?['unstage']:[]),...(row[1]!==' '?['stage']:[])],e.clientX,e.clientY,{file:':(top,literal)'+file,staged})}
    $('#status',body).append(b)
  }
  if(head.startsWith('## No commits yet'))return
@@ -608,7 +614,7 @@ async function newProject(){
  let icons=['AppWindow','SquareTerminal','FileBox','Boxes','Folder','Layers','NotebookPen','Globe','Keyboard','Sparkles','PanelTop','MonitorPlay','Workflow','Network','Monitor']
  const el=dialog('新建项目','FolderPlus',`<div class="pad"><div class="projectgrid">${specs.map((s,i)=>`<button data-spec="${i}" title="${esc(s['template/description'])}">${ic(icons[i],24)}${esc(s['template/name'])}</button>`).join('')}</div>
  <p id="desc"></p><div class="row"><input id="title" value="NewProject"><select id="lang"><option>C++</option><option>C</option></select><button class="soft" id="location">${ic('FolderOpen')}选择父目录</button><div class="grow"></div><button id="create" class="primary">创建项目</button></div><small id="dest"></small></div>`)
- let index=1,location=root
+ let index=Math.max(0,specs.findIndex(s=>s['template/name']==='Console Application')),location=root
  function update(){
   $$('[data-spec]',el).forEach(b=>b.classList.toggle('active',+b.dataset.spec===index))
   $('#desc').textContent=specs[index]?.['template/description']||''
@@ -862,7 +868,7 @@ async function preview(d=active()){
  let i=sets.findIndex(g=>g.docs.includes(d)),to=1-i
  let found=all().find(x=>x.preview===d.id)
  const render=async node=>{
-  node.innerHTML=`<div class="crumb">${ic('Globe')} ${esc(d.name)}<div class="grow"></div><button title="刷新预览">${ic('RefreshCw')}</button></div><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="预览"></iframe>`
+  node.innerHTML=`<div class="crumb">${ic('Globe')} ${esc(d.name)}<div class="grow"></div>实时预览<button title="刷新预览">${ic('RefreshCw')}</button></div><iframe sandbox="" referrerpolicy="no-referrer" title="预览"></iframe>`
   const frame=$('iframe',node)
   const refresh=async()=>{
     let html=d.text
@@ -874,6 +880,8 @@ async function preview(d=active()){
     }
     frame.srcdoc=html
   }
+  let timer
+  all().find(x=>x.preview===d.id).update=()=>{clearTimeout(timer);timer=setTimeout(refresh,220)}
   $('button',node).onclick=refresh;refresh()
  }
  if(found)return focusSource(found)
