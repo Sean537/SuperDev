@@ -141,61 +141,77 @@ export async function smoke({
       document.querySelectorAll('.katex').length,
     ]
   })
-  await run('updates',async()=>{
-   await dispatch('updates')
-   const text=$('#helpBody').textContent
-   $('[data-dismiss]').click()
-   return text
+  await run('updates', async () => {
+    await dispatch('updates')
+    const text = $('#helpBody').textContent
+    $('[data-dismiss]').click()
+    return text
   })
-  await run('window',async()=>{
-   const initial=$('#winMax').title
-   $('#winMax').click()
-   await until(()=>$('#winMax').title!==initial)
-   $('#winMax').click()
-   await until(()=>$('#winMax').title===initial)
-   return 'ok'
+  await run('window', async () => {
+    const initial = $('#winMax').title
+    $('#winMax').click()
+    await until(() => $('#winMax').title !== initial)
+    $('#winMax').click()
+    await until(() => $('#winMax').title === initial)
+    return 'ok'
   })
-  await run('powershell',async()=>{
-   p.terminalProfile='PowerShell'
-   await dispatch('shell')
-   await sleep(650)
-   await sendTerm('shell','Write-Output (20+22)\r')
-   const shellText=()=>{const b=terms.shell.term.buffer.active;return Array.from({length:b.length},(_,i)=>b.getLine(i).translateToString(true)).join('\n')}
-   await until(()=>shellText().includes('\n42'))
-   await sendTerm('shell','exit\r')
-   return 'ok'
+  await run('powershell', async () => {
+    p.terminalProfile = 'PowerShell'
+    await dispatch('shell')
+    await sleep(650)
+    await sendTerm('shell', 'Write-Output (20+22)\r')
+    const shellText = () => {
+      const b = terms.shell.term.buffer.active
+      return Array.from({ length: b.length }, (_, i) => b.getLine(i).translateToString(true)).join('\n')
+    }
+    await until(() => shellText().includes('\n42'))
+    await sendTerm('shell', 'exit\r')
+    return 'ok'
   })
-  p.model='fixture'
-  p.endpoint='http://127.0.0.1:15783/v1/chat/completions'
-  await run('inline',async()=>{
-   await open(home+'/agent-demo.cpp')
-   const request=dispatch('aiComplete')
-   await until(()=>$('[data-answer=yes]'))
-   $('[data-answer=yes]').click()
-   await request
-   await until(()=>$('.aiGhost'))
-   const value=$('.aiGhost').textContent
-   $('.focused .cm-content').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
-   return value
+  p.model = 'fixture'
+  p.endpoint = 'http://127.0.0.1:15783/v1/chat/completions'
+  await run('inline', async () => {
+    await open(home + '/agent-demo.cpp')
+    const request = dispatch('aiComplete')
+    await until(() => $('[data-answer=yes]'))
+    $('[data-answer=yes]').click()
+    await request
+    await until(() => $('.aiGhost'))
+    const value = $('.aiGhost').textContent
+    $('.focused .cm-content').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', keyCode: 9, bubbles: true, cancelable: true }),
+    )
+    if (!active().text.startsWith(value)) throw Error('Tab was not accepted')
+    await dispatch('undo')
+    active().dirty = false
+    return value
   })
-  await run('agent',async()=>{
-   await dispatch('agent')
-   $('.agent textarea').value='Add an answer function and header'
-   $('#sendAgent').click()
-   await until(()=>$('#applyFile')||$('.agent [role=status]').textContent.includes('Error'))
-   if(!$('#applyFile'))throw Error($('.agent [role=status]').textContent)
-   $('#applyFile').click()
-   await until(()=>$('.files').selectedOptions[0].textContent.includes('✓'))
-   $('.files').value='1'
-   $('.files').onchange()
-   $('#applyFile').click()
-   await until(()=>$('.files').selectedOptions[0].textContent.includes('✓'))
-   $('#finish').click()
-   return [active().text,(await api('read',{path:home+'/agent-added.hpp'})).text]
+  await run('agent', async () => {
+    await dispatch('agent')
+    $('.agent textarea').value = 'Add an answer function and header'
+    $('#sendAgent').click()
+    await until(() => $('#applyFile') || $('.agent [role=status]').textContent.includes('Error'))
+    if (!$('#applyFile')) throw Error($('.agent [role=status]').textContent)
+    $('#applyFile').click()
+    await until(() => $('.files').selectedOptions[0].textContent.includes('✓'))
+    $('.files').value = '1'
+    $('.files').onchange()
+    $('#applyFile').click()
+    await until(() => $('.files').selectedOptions[0].textContent.includes('✓'))
+    $('#finish').click()
+    return [active().text, (await api('read', { path: home + '/agent-added.hpp' })).text]
   })
   await run('templates', async () => {
     await dispatch('project')
     return document.querySelectorAll('[data-spec]').length
+  })
+  $('[data-dismiss]')?.click()
+  await run('closePrompt', async () => {
+    active().dirty = true
+    $('#winClose').click()
+    await until(() => $('[data-answer=cancel]'))
+    $('[data-answer=cancel]').click()
+    return active().dirty
   })
   await note('done', true)
 }

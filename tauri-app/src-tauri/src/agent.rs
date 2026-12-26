@@ -147,7 +147,9 @@ pub fn handle(a: &Value) -> Result<Value> {
     }
     let name = a["name"].as_str().ok_or("缺少文件名")?;
     let dest = target(&root, name)?;
-    if a["mode"]=="exists"{return dest.try_exists().map(|v|json!(v)).map_err(err)}
+    if a["mode"] == "exists" {
+        return dest.try_exists().map(|v| json!(v)).map_err(err);
+    }
     let current = snapshot(&dest)?;
     if a["mode"] == "read" {
         return Ok(json!(current));

@@ -1,7 +1,7 @@
 import './style.css'
-import {configureAI,requestAI,complete} from './ai'
-import {profiles,terminalPlan} from './terminalProfile'
-import {version} from '../package.json'
+import { configureAI, requestAI, complete } from './ai'
+import { profiles, terminalPlan } from './terminalProfile'
+import { version } from '../package.json'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -22,7 +22,8 @@ const ctx = await api('init')
 const p = Object.assign(structuredClone(defaults), ctx.prefs)
 p.endpoint ||= ctx.endpoint || 'https://api.openai.com/v1/chat/completions'
 p.model ||= ctx.model || 'gpt-4.1-mini'
-p.terminalProfile ||= ({'cmd.exe':'CMD','powershell.exe':'PowerShell','pwsh.exe':'PowerShell 7'})[p.shell]||'自定义'
+p.terminalProfile ||=
+  { 'cmd.exe': 'CMD', 'powershell.exe': 'PowerShell', 'pwsh.exe': 'PowerShell 7' }[p.shell] || '自定义'
 p.shellArgs ||= '[]'
 p.templates = { ...defaults.templates, ...p.templates }
 function detect() {
@@ -46,7 +47,7 @@ detect()
 let saving = Promise.resolve()
 const persist = () => (saving = saving.catch(() => {}).then(() => api('prefs', p)))
 const btn = (id, text = false, cls = '') => {
-  const [icon, name, key] = actions[id]
+  const [icon, name] = actions[id]
   return `<button class="${cls}" data-act="${id}" title="${name} ${esc(shortcut(id))}" aria-label="${name}">${ic(icon, cls.includes('nav') ? 22 : 18)}${text ? name : ''}</button>`
 }
 const opt = (list, selected, fn = (x) => x) =>
@@ -81,7 +82,7 @@ function theme() {
   s.setProperty('--font', p.font)
   s.setProperty('--size', p.size + 'px')
   s.setProperty('--line', p.line)
-  document.body.classList.toggle('controlsLeft',p.controls==='左上角')
+  document.body.classList.toggle('controlsLeft', p.controls === '左上角')
   document.body.classList.toggle('light', parseInt(palette[0].slice(1, 3), 16) > 155)
   s.setProperty('--side', p.sideWidth + 'px')
   s.setProperty('--bottom', p.bottomHeight + 'px')
@@ -122,7 +123,7 @@ $('#app').innerHTML = `<header>
    .join('')}
  <div class="grow drag" data-tauri-drag-region></div><button class="command" data-act="palette">${ic('Search', 15)}<span>搜索命令</span><kbd>Ctrl ⇧ P</kbd></button>
  ${btn('sidebar')}${btn('panel')}${btn('settings')}
- <div class="windowButtons"><button id="winMin" aria-label="最小化" title="最小化">${ic('Minus',16)}</button><button id="winMax" aria-label="最大化" title="最大化">${ic('Square',13)}</button><button id="winClose" aria-label="关闭窗口" title="关闭窗口">${ic('X',17)}</button></div></div>
+ <div class="windowButtons"><button id="winMin" aria-label="最小化" title="最小化">${ic('Minus', 16)}</button><button id="winMax" aria-label="最大化" title="最大化">${ic('Square', 13)}</button><button id="winClose" aria-label="关闭窗口" title="关闭窗口">${ic('X', 17)}</button></div></div>
  <div class="toolrow">${toolRow.map((group) => `<div class="toolgroup">${group.map((id) => btn(id)).join('')}</div>`).join('')}<div class="grow"></div>
  <select id="compiler" aria-label="编译器"></select><select id="std" aria-label="语言标准">${opt(standards, p.std)}</select>
  <button class="primary mainRun" data-act="go">${ic('Play', 16)}<span>编译运行</span><kbd>F11</kbd></button>${btn('stop')}</div>
@@ -144,19 +145,20 @@ $('#app').innerHTML = `<header>
  <div class="panel" id="run"></div><div class="panel" id="shell"></div><div class="panel" id="problems"></div><div class="panel" id="sample"><div><select id="cases"><option>自定义样例</option></select><button data-act="sample" class="primary">${ic('Play')} 测试</button></div><textarea id="stdin" placeholder="标准输入"></textarea><textarea id="expected" placeholder="预期输出"></textarea><pre id="actual">等待运行</pre></div><pre class="panel" id="log"></pre></div>
  </div></main>
 <footer><button data-act="git">${ic('GitBranch', 15)}<span id="branch">Git</span></button><button data-act="props" id="projectName"></button><div class="grow"></div><span id="position"></span><span id="encoding"></span><span id="language">Super Dev</span><button data-act="tools">${ic('Boxes', 15)} 工具中心</button></footer><div id="toast"></div>`
-if(native){
- const win=getCurrentWindow()
- const sync=async()=>{
-  const max=await win.isMaximized(), button=$('#winMax')
-  button.title=max?'还原':'最大化'
-  button.setAttribute('aria-label',button.title)
-  button.innerHTML=ic(max?'Copy':'Square',max?15:13)
- }
- $('#winMin').onclick=()=>win.minimize()
- $('#winMax').onclick=()=>win.toggleMaximize()
- $('#winClose').onclick=()=>win.close()
- win.onResized(sync)
- sync()
+if (native) {
+  const win = getCurrentWindow()
+  const sync = async () => {
+    const max = await win.isMaximized(),
+      button = $('#winMax')
+    button.title = max ? '还原' : '最大化'
+    button.setAttribute('aria-label', button.title)
+    button.innerHTML = ic(max ? 'Copy' : 'Square', max ? 15 : 13)
+  }
+  $('#winMin').onclick = () => win.minimize()
+  $('#winMax').onclick = () => win.toggleMaximize()
+  $('#winClose').onclick = () => win.close()
+  win.onResized(sync)
+  sync()
 }
 function compilers() {
   $('#compiler').innerHTML = opt(p.compilers, p.compiler, toolName) + `<option value="">配置工具链…</option>`
@@ -237,6 +239,7 @@ function ask(
       `<div class="pad">${description ? `<p>${esc(description)}</p>` : ''}${value === null ? '' : `<input id="answer" value="${esc(value)}">`}<div class="end">${choices.map(([id, t], i) => `<button data-answer="${id}" class="${!i ? 'primary' : 'soft'}">${t}</button>`).join('')}</div></div>`,
       'small',
     )
+    el.dataset.prompt = 'true'
     const done = (v) => {
       dismiss()
       resolve(v)
@@ -263,27 +266,32 @@ function ask(
   })
 }
 let closeTimer
-function closePopup(){
- clearTimeout(closeTimer)
- $('#popup')?.remove()
- $('[data-menu].active')?.classList.remove('active')
+function closePopup() {
+  clearTimeout(closeTimer)
+  $('#popup')?.remove()
+  $('[data-menu].active')?.classList.remove('active')
 }
-function showMenu(b){
- if($('.dialog'))return
- clearTimeout(closeTimer)
- if(b.classList.contains('active')&&$('#popup'))return
- const r=b.getBoundingClientRect()
- popup(groups[b.dataset.menu].slice(1),r.x,r.bottom)
- b.classList.add('active')
- $('#popup').onpointerenter=()=>clearTimeout(closeTimer)
- $('#popup').onpointerleave=scheduleClose
+function showMenu(b) {
+  if ($('.dialog')) return
+  clearTimeout(closeTimer)
+  if (b.classList.contains('active') && $('#popup')) return
+  const r = b.getBoundingClientRect()
+  popup(groups[b.dataset.menu].slice(1), r.x, r.bottom)
+  b.classList.add('active')
+  $('#popup').onpointerenter = () => clearTimeout(closeTimer)
+  $('#popup').onpointerleave = scheduleClose
 }
-function scheduleClose(){clearTimeout(closeTimer);closeTimer=setTimeout(closePopup,220)}
-for(const b of $$('[data-menu]')){
- b.onpointerenter=e=>{if(e.pointerType==='mouse')showMenu(b)}
- b.onpointerleave=scheduleClose
+function scheduleClose() {
+  clearTimeout(closeTimer)
+  closeTimer = setTimeout(closePopup, 220)
 }
-window.addEventListener('blur',closePopup)
+for (const b of $$('[data-menu]')) {
+  b.onpointerenter = (e) => {
+    if (e.pointerType === 'mouse') showMenu(b)
+  }
+  b.onpointerleave = scheduleClose
+}
+window.addEventListener('blur', closePopup)
 function popup(ids, x, y, info = {}) {
   closePopup()
   context = info
@@ -306,9 +314,9 @@ document.addEventListener('pointerdown', (e) => {
 })
 document.addEventListener('click', (e) => {
   let b = e.target.closest('[data-menu],[data-act],[data-panel]')
-  if (!b) return
+  if (!b || ($('.dialog') && b.closest('.menurow'))) return
   let { menu, act, panel } = b.dataset
-  if(menu)return showMenu(b)
+  if (menu) return showMenu(b)
   if (act === 'debug' && b.classList.contains('nav')) {
     $('aside').hidden = false
     return renderSide('debug')
@@ -340,7 +348,7 @@ document.addEventListener(
       (e.ctrlKey || e.metaKey ? 'Ctrl+' : '') +
       (e.altKey ? 'Alt+' : '') +
       (e.shiftKey ? 'Shift+' : '') +
-      (e.code==='Space'?'Space':e.key.length === 1 ? e.key.toUpperCase() : e.key)
+      (e.code === 'Space' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key)
     const act = Object.keys(actions).find((k) => shortcut(k).toLowerCase() === key.toLowerCase())
     if (
       !act ||
@@ -445,7 +453,10 @@ async function display(i = 0, d = null, grab = true) {
         popup(
           [
             'definition',
-            'implementation','aiComplete','assistant','agent',
+            'implementation',
+            'aiComplete',
+            'assistant',
+            'agent',
             '-',
             'cut',
             'copy',
@@ -858,27 +869,42 @@ async function settings(page = 'look', lang = p.defaultLang) {
         .map((k, i) =>
           field(
             k,
-            ['Python', 'Node.js', 'Git', 'CMake', 'Shell'][i],
+            ['Python', 'Node.js', 'Git', 'CMake'][i],
             [
               '运行 .py 文件的解释器。',
               '执行 JavaScript 文件。',
               '提供项目历史、差异和暂存。',
               'CMake 工程配置和构建。',
-              '内置终端默认启动的程序。',
             ][i],
             'path',
           ),
         )
         .join('') + field('termSize', '终端字号', '设置字符大小。', 'number')
   if (page === 'runtime')
-    fields.innerHTML += field('terminalProfile','默认终端','CMD 和 PowerShell 在内置面板运行。Windows Terminal 打开独立窗口。','select',profiles)+
-     (p.terminalProfile==='自定义'?field('shell','终端程序','选择 Shell 或外部模拟器的可执行文件。','path')+field('shellArgs','启动参数','按顺序传入，例如 ["-NoLogo"]。')+field('shellExternal','使用独立模拟器','独立运行时会把程序路径和参数追加到启动参数之后。','check'):'')+
-     field(
-      'external',
-      'F11 使用独立终端',
-      '仅 Windows。使用 Windows Terminal、自定义模拟器或系统控制台。',
-      'check',
-    )
+    fields.innerHTML +=
+      field(
+        'terminalProfile',
+        '默认终端',
+        'CMD 和 PowerShell 在内置面板运行。Windows Terminal 打开独立窗口。',
+        'select',
+        profiles,
+      ) +
+      (p.terminalProfile === '自定义'
+        ? field('shell', '终端程序', '选择 Shell 或外部模拟器的可执行文件。', 'path') +
+          field('shellArgs', '启动参数', '按顺序传入，例如 ["-NoLogo"]。') +
+          field(
+            'shellExternal',
+            '使用独立模拟器',
+            '独立运行时会把程序路径和参数追加到启动参数之后。',
+            'check',
+          )
+        : '') +
+      field(
+        'external',
+        'F11 使用独立终端',
+        '仅 Windows。使用 Windows Terminal、自定义模拟器或系统控制台。',
+        'check',
+      )
   if (page === 'compiler')
     fields.innerHTML +=
       field(
@@ -887,7 +913,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
         '启用 C/C++ 补全、声明、定义与签名。额外占用内存，空闲 25 秒后自动退出。',
         'check',
       ) + field('clangd', 'clangd 路径', '可使用 LLVM 或 Qt Creator 随附的 clangd。', 'path')
-  if(page==='assistant')configureAI(fields,p,field,persist)
+  if (page === 'assistant') configureAI(fields, p, field, persist)
   if (page === 'keys') {
     fields.innerHTML =
       Object.entries(actions)
@@ -906,7 +932,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
             (e.ctrlKey ? 'Ctrl+' : '') +
             (e.altKey ? 'Alt+' : '') +
             (e.shiftKey ? 'Shift+' : '') +
-            (e.key.length === 1 ? e.key.toUpperCase() : e.key)
+            (e.code === 'Space' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key)
           if (Object.keys(actions).some((k) => shortcut(k) === key)) return toast('快捷键已被使用', true)
           p.keys ??= {}
           p.keys[b.dataset.shortcut] = key
@@ -922,7 +948,10 @@ async function settings(page = 'look', lang = p.defaultLang) {
   }
   if (page === 'layout')
     fields.innerHTML =
-      field('controls','窗口按钮位置','最小化、最大化和关闭按钮立即移到所选一侧。','select',['右上角','左上角'])+
+      field('controls', '窗口按钮位置', '最小化、最大化和关闭按钮立即移到所选一侧。', 'select', [
+        '右上角',
+        '左上角',
+      ]) +
       field('sideWidth', '侧栏宽度', '也可拖动侧栏边缘调整。', 'number') +
       field('bottomHeight', '面板高度', '终端、样例测试和输出共用。', 'number') +
       `<button class="soft" id="config">${ic('FolderOpen')}打开配置目录</button> ${btn('setup', true, 'soft')}`
@@ -954,7 +983,10 @@ async function settings(page = 'look', lang = p.defaultLang) {
           b.value = v
         }
         p[k] = v
-        if(k==='terminalProfile'){persist();return settings('runtime')}
+        if (k === 'terminalProfile') {
+          persist()
+          return settings('runtime')
+        }
         if (k === 'compiler' && v && !p.compilers.includes(v)) p.compilers.push(v)
         persist()
         theme()
@@ -1900,14 +1932,14 @@ if (native) {
 }
 async function showPanel(id) {
   let profile
-  if(id==='shell'){
-    const cwd=root||ctx.home
-    profile=terminalPlan(p,cwd)
-    if(profile.external)return api('external',{...profile,cwd,bin:dir(p.compiler)})
-    if(terms.shell?.running && terms.shell.profile!==JSON.stringify(profile)){
-      if(!await ask('切换终端？',null,'切换会终止当前终端会话及其中正在运行的程序。'))return
-      await pty('shell','stop')
-      terms.shell.running=false
+  if (id === 'shell') {
+    const cwd = root || ctx.home
+    profile = terminalPlan(p, cwd)
+    if (profile.external) return api('external', { ...profile, cwd, bin: dir(p.compiler) })
+    if (terms.shell?.running && terms.shell.profile !== JSON.stringify(profile)) {
+      if (!(await ask('切换终端？', null, '切换会终止当前终端会话及其中正在运行的程序。'))) return
+      await pty('shell', 'stop')
+      terms.shell.running = false
     }
   }
   $('#bottom').hidden = false
@@ -1929,9 +1961,9 @@ async function showPanel(id) {
     let t = terms[id]
     t.fit.fit()
     t.term.focus()
-    if(id==='shell'&&!t.running&&native){
-      t.profile=JSON.stringify(profile)
-      await launch(id,profile.tool,profile.args,root||ctx.home)
+    if (id === 'shell' && !t.running && native) {
+      t.profile = JSON.stringify(profile)
+      await launch(id, profile.tool, profile.args, root || ctx.home)
     }
     return t
   }
@@ -2114,7 +2146,7 @@ async function build(mode) {
     }
     if (mode === 'external' || (mode === 'go' && p.external)) {
       if (!navigator.userAgent.includes('Windows')) throw Error('独立终端目前仅支持 Windows')
-      return await api('external',{...terminalPlan(p,cwd,{tool,args}),cwd,bin:dir(p.compiler)})
+      return await api('external', { ...terminalPlan(p, cwd, { tool, args }), cwd, bin: dir(p.compiler) })
     }
     await showPanel('run')
     await launch('run', tool, args, cwd, mode === 'debug')
@@ -2210,7 +2242,7 @@ async function assistant(d) {
   )
   if (!task?.trim()) return
   toast('正在生成修改…')
-  const result = await requestAI(api,p,{source,task})
+  const result = await requestAI(api, p, { source, task })
   if (!all().includes(d) || source !== d.text) return toast('文件已改变，已丢弃建议')
   const el = dialog(
     '修改预览 · ' + d.name,
@@ -2339,23 +2371,29 @@ async function dispatch(id, info = {}) {
       return setup()
     case 'tools':
       return tools()
-    case 'about':case 'contact':case 'repos':case 'updates':
-      return (await import('./help')).help(id,{dialog,api,version,actions})
-    case 'agent':{
-      const refresh=async(doc,text)=>{
-        if(doc&&all().includes(doc)&&!doc.dirty){
-          const i=sets.findIndex(g=>g.active===doc)
-          if(i>=0)release(i)
-          doc.state=null
-          doc.text=text.replace(/^\uFEFF/,'').replaceAll('\r\n','\n')
-          if(i>=0)await display(i,doc,false)
+    case 'about':
+    case 'contact':
+    case 'repos':
+    case 'updates':
+      return (await import('./help')).help(id, { dialog, api, version, actions })
+    case 'agent': {
+      const refresh = async (doc, text) => {
+        if (doc && all().includes(doc) && !doc.dirty) {
+          const i = sets.findIndex((g) => g.active === doc)
+          if (i >= 0) release(i)
+          doc.state = null
+          doc.text = text.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
+          if (i >= 0) await display(i, doc, false)
         }
-        tabUI();renderSide()
+        tabUI()
+        renderSide()
       }
-      return (await import('./agent')).agent({root,api,p,dialog,dismiss,all,active,toast,refresh})
+      return (await import('./agent')).agent({ root, api, p, dialog, dismiss, all, active, toast, refresh })
     }
-    case 'aiComplete':return complete({v,d,p,ask,toast,api,view})
-    case 'aiSettings':return settings('assistant')
+    case 'aiComplete':
+      return complete({ v, d, p, ask, toast, api, view })
+    case 'aiSettings':
+      return settings('assistant')
     case 'assistant':
       return assistant(d)
     case 'luogu':
@@ -2480,6 +2518,7 @@ if (native) {
   await win.onCloseRequested(async (e) => {
     e.preventDefault()
     if (closing) return
+    if ($('.dialog[data-prompt]')) $('[data-dismiss]')?.click()
     closing = true
     try {
       for (let d of all()) if (!(await discard(d))) return
