@@ -21,8 +21,10 @@ pub fn suggest(a: &Value) -> Result<Value> {
     {
         return Err("接口需要 HTTPS 或本机 HTTP".into());
     }
-    let session=a["key"].as_str().unwrap_or("");
-    let key = if !session.is_empty(){session.to_string()}else if raw == endpoint() {
+    let session = a["key"].as_str().unwrap_or("");
+    let key = if !session.is_empty() {
+        session.to_string()
+    } else if raw == endpoint() {
         env::var("SUPERDEV_AI_KEY").unwrap_or_default()
     } else {
         String::new()
@@ -77,7 +79,8 @@ pub fn suggest(a: &Value) -> Result<Value> {
         "--url",
         url.as_str(),
     ]);
-    #[cfg(windows)] cmd.arg("--ssl-revoke-best-effort");
+    #[cfg(windows)]
+    cmd.arg("--ssl-revoke-best-effort");
     let result = output(&mut cmd, &config)?;
     if result["code"] != 0 {
         return Err(result["error"]

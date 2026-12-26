@@ -2341,6 +2341,19 @@ async function dispatch(id, info = {}) {
       return tools()
     case 'about':case 'contact':case 'repos':case 'updates':
       return (await import('./help')).help(id,{dialog,api,version,actions})
+    case 'agent':{
+      const refresh=async(doc,text)=>{
+        if(doc&&all().includes(doc)&&!doc.dirty){
+          const i=sets.findIndex(g=>g.active===doc)
+          if(i>=0)release(i)
+          doc.state=null
+          doc.text=text.replace(/^\uFEFF/,'').replaceAll('\r\n','\n')
+          if(i>=0)await display(i,doc,false)
+        }
+        tabUI();renderSide()
+      }
+      return (await import('./agent')).agent({root,api,p,dialog,dismiss,all,active,toast,refresh})
+    }
     case 'aiComplete':return complete({v,d,p,ask,toast,api,view})
     case 'aiSettings':return settings('assistant')
     case 'assistant':

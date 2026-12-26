@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod agent;
 mod assistant;
 mod help;
 mod language;
@@ -131,7 +132,7 @@ fn curl(url: &str) -> Command {
         "--max-time",
         "600",
         "--user-agent",
-        concat!("SuperDev-IDE/",env!("CARGO_PKG_VERSION")),
+        concat!("SuperDev-IDE/", env!("CARGO_PKG_VERSION")),
     ]);
     #[cfg(windows)]
     cmd.arg("--ssl-revoke-best-effort");
@@ -259,8 +260,9 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
                 json!({"endpoint":assistant::endpoint(),"model":assistant::model(),"home":path(&home()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).is_file()).collect::<Vec<_>>()}),
             )
         }
-        "helpLink"=>help::open(s("key")),
-        "releases"=>help::releases(s("source")),
+        "helpLink" => help::open(s("key")),
+        "releases" => help::releases(s("source")),
+        "agent" => agent::handle(&a),
         "suggest" => assistant::suggest(&a),
         "semantic" => language::query(a.clone()),
         "scan" => Ok(json!(scan())),
