@@ -45,6 +45,32 @@ export async function smoke({
     await dispatch('folder',{path:home})
     return active().name
   })
+  await run('explorer',async()=>{
+    await renderSide('explorer')
+    const rightClick=b=>b.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))
+    rightClick($('[data-dir$="/Make Demo"]'))
+    $('#popup [data-act=mkdir]').click()
+    $('#answer').value='temporary'
+    $('[data-answer=yes]').click()
+    await until(()=>$('[data-dir$="/temporary"]'))
+    const path=home+'/deletable.txt'
+    await api('save',{path,text:'test'})
+    await renderSide('explorer')
+    rightClick($('[data-file$="/deletable.txt"]'))
+    $('#popup [data-act=deleteFile]').click()
+    $('[data-answer=yes]').click()
+    await until(()=>!$('[data-file$="/deletable.txt"]'))
+    if(await api('exists',{path}))throw Error('delete failed')
+    return 'ok'
+  })
+  await run('preferences',async()=>{
+   const {pack,unpack}=await import('../src/preferences')
+   const path=home+'/settings.zip'
+   await api('exportPrefs',{path,bytes:Array.from(pack(p))})
+   const data=unpack(await api('importPrefs',{path}),p)
+   if(data.theme!==p.theme||!(await api('fonts')).length)throw Error('settings')
+   return 'ok'
+  })
   await run('gallery', async () => {
     await dispatch('props')
     $('#gallery').click()
@@ -180,7 +206,9 @@ export async function smoke({
     }
     await until(() => shellText().includes('\n42'))
     p.terminalProfile='CMD'
-    await dispatch('newShell')
+    document.querySelector('.xterm-helper-textarea').dispatchEvent(new KeyboardEvent('keydown',{ctrlKey:true,shiftKey:true,code:'Backquote',key:'~',bubbles:true,cancelable:true}))
+    await until(()=>terms.shell2?.running)
+    await sleep(450)
     await sendTerm('shell2','echo tab-two\r')
     await until(()=>terms.shell2.running&&terms.shell1.running&&document.querySelectorAll('.shellTab').length===2)
     await sendTerm('shell2','exit\r')
@@ -219,6 +247,21 @@ export async function smoke({
     await until(() => $('.files').selectedOptions[0].textContent.includes('✓'))
     $('#finish').click()
     return [active().text, (await api('read', { path: home + '/agent-added.hpp' })).text]
+  })
+  await run('folders',async()=>{
+    for(const [folder,target] of [['Make','demo.exe'],['CMake','.superdev/cmake/bin/cmakeSum.exe'],['VS','built.txt'],['Py','']]){
+      if(folder==='VS'&&p.msbuild==='MSBuild.exe')continue
+      const path=home+'/'+folder+' Demo'
+      await dispatch('folder',{path})
+      const action=build(folder==='Py'?'go':'build')
+      await until(()=>$('[data-answer]'))
+      $(folder==='Py'?'[data-answer=skip]':'[data-answer=yes]').click()
+      await action
+      if(target&&!await api('exists',{path:path+'/'+target}))throw Error(folder+' failed')
+      if(folder==='VS'&&!(await api('read',{path:path+'/built.txt'})).text.includes('Debug|x64'))throw Error('configuration')
+      if(!target)await until(()=>termText().includes('py fixture'))
+    }
+    return 'ok'
   })
   await run('templates', async () => {
     await dispatch('project')

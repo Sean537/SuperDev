@@ -1,5 +1,5 @@
 import {zipSync,unzipSync,strFromU8,strToU8} from 'fflate'
-import {ic} from './icons'
+import {ic} from './icons.js'
 export function pack(p){
  const {recent,pid,...prefs}=p
  return zipSync({'studio.json':strToU8(JSON.stringify(prefs,null,2))})

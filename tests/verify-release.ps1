@@ -21,6 +21,32 @@ cmake_minimum_required(VERSION 3.21)
 project(Fixture LANGUAGES CXX)
 add_executable(cmakeSum main.cpp)
 '@ | Set-Content "$out/CMakeLists.txt" -Encoding ascii
+New-Item -ItemType Directory "$out/Make Demo","$out/CMake Demo","$out/VS Demo","$out/Py Demo" | Out-Null
+'int main(){return 0;}' | Set-Content "$out/Make Demo/main.cpp","$out/CMake Demo/main.cpp" -Encoding ascii
+"all:`n`tg++ main.cpp -o demo.exe" | Set-Content "$out/Make Demo/Makefile.win" -Encoding ascii
+Copy-Item "$out/CMakeLists.txt" "$out/CMake Demo/CMakeList.txt"
+'' | Set-Content "$out/Py Demo/requirements.txt" -Encoding ascii
+'print("py fixture")' | Set-Content "$out/Py Demo/main.py" -Encoding ascii
+@'
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Fixture", "Fixture.vcxproj", "{8C253BAE-35AA-4ED0-A976-FBD7CF97A4E6}"
+EndProject
+Global
+    GlobalSection(SolutionConfigurationPlatforms) = preSolution
+        Debug|x64 = Debug|x64
+    EndGlobalSection
+    GlobalSection(ProjectConfigurationPlatforms) = postSolution
+        {8C253BAE-35AA-4ED0-A976-FBD7CF97A4E6}.Debug|x64.ActiveCfg = Debug|x64
+        {8C253BAE-35AA-4ED0-A976-FBD7CF97A4E6}.Debug|x64.Build.0 = Debug|x64
+    EndGlobalSection
+EndGlobal
+'@ | Set-Content "$out/VS Demo/Fixture.sln" -Encoding ascii
+@'
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
+ <Target Name="Build"><WriteLinesToFile File="built.txt" Lines="$(Configuration)|$(Platform)" Overwrite="true"/></Target>
+</Project>
+'@ | Set-Content "$out/VS Demo/Fixture.vcxproj" -Encoding ascii
 $env:WEBVIEW2_USER_DATA_FOLDER="$out/web-test"
 $env:SUPERDEV_AI_KEY=''
 $env:Path="$QtRoot/Tools/CMake_64/bin;$bin;$env:Path"
@@ -40,6 +66,7 @@ try {
    }
  }
  $r|ConvertTo-Json -Depth 6
+ if($r.folders -ne 'ok' -or $r.explorer -ne 'ok' -or $r.preferences -ne 'ok' -or $r.preview[1] -notmatch 'Preview'){throw 'Workspace checks failed'}
  if(!$r.closePrompt){throw "Close prompt was not restored"}
  if(!$r.done -or $r.gallery -ne 28 -or $r.templates -ne 15 -or !$r.sample.Contains('样例通过') -or !$r.F11.Contains('sum=43') -or !$r.gdb.Contains('hit Breakpoint') -or $r.python.fg -ne 1 -or $r.CMake[1] -notmatch 'Built target' -or $r.window -ne 'ok' -or $r.powershell -ne 'ok' -or $r.inline -ne 'return 42;' -or $r.agent[0] -notmatch 'return 42' -or $r.agent[1] -notmatch 'answer'){throw "Native checks failed"}
 } finally {
