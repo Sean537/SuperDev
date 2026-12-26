@@ -264,6 +264,7 @@ export const actions = {
   implementation: ['Braces', '到实现', 'Ctrl+F12'],
   outline: ['Layers', '符号大纲'],
   refresh: ['RefreshCw', '刷新'],
+  mkdir:['FolderPlus','新建文件夹'],deleteFile:['Trash2','删除文件'],
   rename: ['PenLine', '重命名'],
   remove: ['Minus', '从项目移除'],
   reveal: ['Folder', '在文件管理器中显示'],

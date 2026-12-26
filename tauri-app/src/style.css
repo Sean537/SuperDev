@@ -1883,3 +1883,4 @@ iframe {
 .agent select {
   max-width: 68%;
 }
+.movingTab section.drop:after{background:transparent;border-width:1px}.movingTab .tab{transition:none}.movingTab .surface{pointer-events:none}.tab img,.tab svg,.tab span{pointer-events:none}.tab button svg{pointer-events:none}#aiStatus{color:var(--accent);font-weight:600}

@@ -144,7 +144,7 @@ $('#app').innerHTML = `<header>
    )}<div class="grow"></div><button id="clear" title="清屏">${ic('Trash2')}</button><button id="maximize" title="展开">${ic('Maximize2')}</button><button data-act="panel">${ic('X')}</button></div>
  <div class="panel" id="run"></div><div class="panel" id="shell"></div><div class="panel" id="problems"></div><div class="panel" id="sample"><div><select id="cases"><option>自定义样例</option></select><button data-act="sample" class="primary">${ic('Play')} 测试</button></div><textarea id="stdin" placeholder="标准输入"></textarea><textarea id="expected" placeholder="预期输出"></textarea><pre id="actual">等待运行</pre></div><pre class="panel" id="log"></pre></div>
  </div></main>
-<footer><button data-act="git">${ic('GitBranch', 15)}<span id="branch">Git</span></button><button data-act="props" id="projectName"></button><div class="grow"></div><span id="position"></span><span id="encoding"></span><span id="language">Super Dev</span><button data-act="tools">${ic('Boxes', 15)} 工具中心</button></footer><div id="toast"></div>`
+<footer><button data-act="git">${ic('GitBranch', 15)}<span id="branch">Git</span></button><button data-act="props" id="projectName"></button><div class="grow"></div><span id="position"></span><span id="encoding"></span><span id="language">Super Dev</span><button data-act="tools">${ic('Boxes', 15)} 工具中心</button><button id="aiStatus" title="AI 助手">${ic('Sparkles',16)} AI</button></footer><div id="toast"></div>`
 if (native) {
   const win = getCurrentWindow()
   const sync = async () => {
@@ -160,6 +160,7 @@ if (native) {
   win.onResized(sync)
   sync()
 }
+$('#aiStatus').onclick=e=>{const rect=e.currentTarget.getBoundingClientRect();popup(groups.aiMenu.slice(1),rect.right,rect.top);const menu=$('#popup');menu.style.top=Math.max(4,rect.top-menu.offsetHeight-5)+'px'}
 function compilers() {
   $('#compiler').innerHTML = opt(p.compilers, p.compiler, toolName) + `<option value="">配置工具链…</option>`
   $('#compiler').title = p.compiler
@@ -309,6 +310,7 @@ function popup(ids, x, y, info = {}) {
   m.style.left = Math.max(4, Math.min(innerWidth - m.offsetWidth - 6, x)) + 'px'
   m.style.top = Math.max(4, Math.min(innerHeight - m.offsetHeight - 6, y)) + 'px'
 }
+document.addEventListener('contextmenu',e=>e.preventDefault(),true)
 document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('#popup,[data-menu]')) closePopup()
 })
@@ -317,6 +319,7 @@ document.addEventListener('click', (e) => {
   if (!b || ($('.dialog') && b.closest('.menurow'))) return
   let { menu, act, panel } = b.dataset
   if (menu) return showMenu(b)
+  if(b.classList.contains('nav')&&side===act&&!$('aside').hidden){$('aside').hidden=true;b.classList.remove('active');return}
   if (act === 'debug' && b.classList.contains('nav')) {
     $('aside').hidden = false
     return renderSide('debug')
@@ -646,15 +649,15 @@ for (let el of $$('section[data-group]')) {
   }
   el.ondragstart = (e) => {
     let t = e.target.closest('[data-tab]')
-    if (t) e.dataTransfer.setData('app/tab', t.dataset.tab)
+    if(t){document.body.classList.add('movingTab');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('app/tab',t.dataset.tab)}
   }
   el.ondragover = (e) => {
     if (!e.dataTransfer.types.some((t) => ['app/tab', 'app/file'].includes(t))) return
     e.preventDefault()
-    el.classList.add('drop')
+    if(!el.classList.contains('drop')){$$('section.drop').forEach(x=>x.classList.remove('drop'));el.classList.add('drop')}
   }
   el.ondragleave = (e) => {
-    if (!el.contains(e.relatedTarget)) el.classList.remove('drop')
+    if(e.relatedTarget&&!el.contains(e.relatedTarget))el.classList.remove('drop')
   }
   el.ondrop = async (e) => {
     el.classList.remove('drop')
@@ -665,6 +668,7 @@ for (let el of $$('section[data-group]')) {
     let tab = e.target.closest('[data-tab]')
     let idx = tab ? sets[i].docs.findIndex((x) => x.id === +tab.dataset.tab) : undefined
     if (path && !all().find((x) => x.path === path)) return open(path, i)
+    if(tab&&id===+tab.dataset.tab)return
     await moveDoc(
       all().find((x) => (id ? x.id === id : x.path === path)),
       i,
@@ -673,6 +677,7 @@ for (let el of $$('section[data-group]')) {
   }
 }
 
+for(const event of ['dragend','drop'])document.addEventListener(event,()=>{document.body.classList.remove('movingTab');$$('section.drop').forEach(el=>el.classList.remove('drop'))},true)
 function welcome(node, i) {
   if (i || sets[1].docs.length) {
     node.innerHTML = `<div class="emptyGroup">${ic('Columns2', 42)}<h3>拖动标签到这里</h3><p>也可以打开另一份文件，独立编辑</p><div>${btn('open', true, 'soft')} ${btn('new', true, 'soft')}</div></div>`
@@ -1039,7 +1044,7 @@ function clickableFiles(node) {
     b.oncontextmenu = (e) => {
       e.preventDefault()
       popup(
-        ['open', 'move', 'rename', 'copyPath', 'reveal', ...(proj?.units.includes(path) ? ['remove'] : [])],
+        ['open', 'move', 'rename', 'deleteFile', 'copyPath', 'reveal', ...(proj?.units.includes(path) ? ['remove'] : [])],
         e.clientX,
         e.clientY,
         { path },
@@ -1078,7 +1083,7 @@ async function listFolder(parent, path, level = 0) {
     }
     b.oncontextmenu = (e) => {
       e.preventDefault()
-      popup(['new', 'copyPath', 'reveal'], e.clientX, e.clientY, { folder: path, path })
+      popup(['new','mkdir', 'copyPath', 'reveal'], e.clientX, e.clientY, { folder: path, path })
     }
   })
 }
@@ -1101,7 +1106,7 @@ async function renderSide(which = side) {
         : ''
     }
   ${proj ? `<details open><summary>${esc(proj.name)}  ·  DEV</summary>${proj.units.map((f, i) => fileRow(f, 0, [proj.fields['unit' + (i + 1) + '/folder'], base(f)].filter(Boolean).join(' / '))).join('')}<button data-act="add" class="treeRow">${ic('Plus')}添加项目文件</button></details>` : ''}
-  ${root ? `<details ${proj ? '' : 'open'}><summary>${esc(base(root))}</summary><div id="folderTree"></div></details>` : `<div class="emptySide">${ic('FolderTree', 34)}<b>还没有打开文件夹</b><p>打开目录或 .dev 项目，在此浏览文件和项目结构。</p>${btn('folder', true, 'primary')}${btn('open', true, 'soft')}</div>`}`
+  ${root ? `<details ${proj ? '' : 'open'}><summary data-root>${esc(base(root))}</summary><div id="folderTree"></div></details>` : `<div class="emptySide">${ic('FolderTree', 34)}<b>还没有打开文件夹</b><p>打开目录或 .dev 项目，在此浏览文件和项目结构。</p>${btn('folder', true, 'primary')}${btn('open', true, 'soft')}</div>`}`
     $$('[data-doc]', body).forEach(
       (b) =>
         (b.onclick = () => {
@@ -1114,6 +1119,13 @@ async function renderSide(which = side) {
         }),
     )
     clickableFiles(body)
+    body.oncontextmenu=e=>{
+      if(e.target.closest('[data-file],[data-dir]'))return
+      const item=e.target.closest('[data-doc]')
+      const path=all().find(d=>d.id===Number(item?.dataset.doc))?.path
+      if(path)popup(['move','rename','deleteFile','copyPath','reveal'],e.clientX,e.clientY,{path})
+      else if(root)popup(['new','mkdir','copyPath','reveal'],e.clientX,e.clientY,{folder:root,path:root})
+    }
     if (root) await listFolder($('#folderTree', body), root)
   } else if (side === 'git') await gitPanel(body)
   else if (side === 'outline' || side === 'search') {
@@ -2423,6 +2435,29 @@ async function dispatch(id, info = {}) {
       renderSide('explorer')
       footer()
       break
+    case 'mkdir':{
+      const folder=info.folder||root
+      if(!folder)return toast('请先打开文件夹')
+      const name=(await ask('新建文件夹','新建文件夹',folder))?.trim()
+      if(!name)return
+      if(/[\\/:*?"<>|]/.test(name)||/^\.+$/.test(name))return toast('文件夹名称无效',true)
+      await api('mkdir',{path:folder+'/'+name})
+      opened.add(folder)
+      await renderSide('explorer')
+      $('#folderTree').parentElement.open=true
+      return
+    }
+    case 'deleteFile':{
+      if(!path)return
+      const file=all().find(f=>f.path===path)
+      if(file?.dirty)return toast('请先保存或关闭未保存的文件',true)
+      if(!await ask('删除文件？',null,path+'\n文件将备份到 config/deleted。'+(proj?.units.includes(path)?'同时从项目移除。':''),[['yes','删除'],['cancel','取消']]))return
+      const backup=await api('deleteFile',{path})
+      if(file)await closeDoc(file)
+      if(proj?.units.includes(path))await updateProject({'-file':path})
+      p.recent=p.recent.filter(x=>x!==path);persist()
+      renderSide();toast('已备份到 '+backup);return
+    }
     case 'rename': {
       if (proj?.units.includes(path)) return toast('项目文件请先从项目中移除再重命名')
       let name = await ask('重命名文件', base(path))

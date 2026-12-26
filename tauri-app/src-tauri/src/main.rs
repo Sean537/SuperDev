@@ -341,6 +341,22 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
             fs::create_dir_all(p.join(".superdev")).map_err(err)?;
             Ok(Value::Null)
         }
+        "deleteFile" => {
+            if !fs::symlink_metadata(p).map_err(err)?.is_file() {
+                return Err("仅允许删除普通文件".into());
+            }
+            let dir = home().join("config/deleted");
+            fs::create_dir_all(&dir).map_err(err)?;
+            let archive = tempfile::Builder::new()
+                .prefix("deleted-")
+                .tempdir_in(&dir)
+                .map_err(err)?;
+            let target = archive.path().join(p.file_name().ok_or("无效名称")?);
+            fs::copy(p, &target).map_err(err)?;
+            let _ = archive.keep();
+            fs::remove_file(p).map_err(err)?;
+            Ok(json!(path(&target)))
+        }
         "mkdir" => {
             fs::create_dir(p).map_err(err)?;
             Ok(Value::Null)
@@ -412,11 +428,16 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
                 w.navigate(url).map_err(err)?;
                 w.set_focus().map_err(err)?;
             } else {
-                tauri::WebviewWindowBuilder::new(&app, "luogu", tauri::WebviewUrl::External(url))
-                    .title("洛谷 · Super Dev")
-                    .inner_size(1100., 780.)
-                    .build()
-                    .map_err(err)?;
+                let window = tauri::WebviewWindowBuilder::new(
+                    &app,
+                    "luogu",
+                    tauri::WebviewUrl::External(url),
+                )
+                .title("洛谷 · Super Dev")
+                .inner_size(1100., 780.)
+                .build()
+                .map_err(err)?;
+                configure_webview(&window).map_err(err)?;
             }
             Ok(Value::Null)
         }
@@ -429,7 +450,11 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
             #[cfg(all(unix, not(target_os = "macos")))]
             let mut cmd = program("xdg-open");
             if p.is_dir() {
-                cmd.arg(p).spawn().map_err(err)?;
+                #[cfg(windows)]
+                cmd.arg(p.as_os_str().to_string_lossy().replace('/', "\\"));
+                #[cfg(not(windows))]
+                cmd.arg(p);
+                cmd.spawn().map_err(err)?;
             }
             Ok(Value::Null)
         }
@@ -603,6 +628,26 @@ async fn test_case(
         }
     }).await.map_err(err)?
 }
+fn configure_webview(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    #[cfg(windows)]
+    window.with_webview(|webview| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        };
+        use windows_core::Interface;
+        unsafe {
+            if let Ok(core) = webview.controller().CoreWebView2() {
+                if let Ok(settings) = core.Settings() {
+                    let _ = settings.SetAreDefaultContextMenusEnabled(false);
+                }
+                if let Ok(v) = core.cast::<ICoreWebView2_19>() {
+                    let _ = v.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+                }
+            }
+        }
+    })?;
+    Ok(())
+}
 fn main() {
     #[cfg(windows)]
     if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
@@ -613,26 +658,8 @@ fn main() {
     }
     tauri::Builder::default()
         .setup(|app| {
-            #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main") {
-                window.with_webview(|webview| {
-                    use webview2_com::Microsoft::Web::WebView2::Win32::{
-                        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
-                    };
-                    use windows_core::Interface;
-                    // Older runtimes do not expose a memory usage policy.
-                    unsafe {
-                        if let Ok(core) = webview
-                            .controller()
-                            .CoreWebView2()
-                            .and_then(|v| v.cast::<ICoreWebView2_19>())
-                        {
-                            let _ = core.SetMemoryUsageTargetLevel(
-                                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
-                            );
-                        }
-                    }
-                })?;
+                configure_webview(&window)?;
             }
             Ok(())
         })
