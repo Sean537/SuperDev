@@ -12,7 +12,7 @@ Window::Window(){
     auto bar=addToolBar("快捷操作");
     bar->setMovable(false);
     auto brand=new QQuickWidget;
-    brand->setFixedSize(172,36);
+    brand->setFixedSize(148,36);brand->setClearColor(Qt::transparent);
     brand->setResizeMode(QQuickWidget::SizeRootObjectToView);
     brand->setSource(QUrl("qrc:/ui/Brand.qml"));
     bar->addWidget(brand);
@@ -154,6 +154,10 @@ Window::Window(){
     tools();
     add({},defaultText());
     print("Super Dev   /   F11 编译运行    ·    Ctrl + 反引号 启动终端\n");
+    for(auto a:findChildren<QAction*>())if(!a->shortcut().isEmpty()){
+        if(a->objectName().isEmpty())a->setObjectName(a->shortcut().toString().toUtf8().toHex());
+        a->setShortcut(QKeySequence(settings.value("keys/"+a->objectName(),a->shortcut().toString()).toString()));
+    }
     applySettings();
     if(english)translateUi(this);
     if(!QFileInfo(config).isWritable()) warn("配置目录不可写，请将程序移到可写目录。");
@@ -169,6 +173,7 @@ int main(int argc,char **argv){
     bool test=args.removeAll("--smoke");
     for(auto path:args)w.open(path);
     w.show();
+    if(!test)w.firstRun();
     if(test)QTimer::singleShot(300,&w,&Window::smoke);
     return app.exec();
 }

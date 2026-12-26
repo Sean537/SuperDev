@@ -4,11 +4,6 @@
 #include <QtWebView/QWebView>
 #include <QtWebView/qtwebview-config.h>
 #endif
-void Window::theme(QString path){
-    auto css=textFile(path=="custom"?config+"themes/custom.qss":path);
-    if(css.isEmpty())css=textFile(":/ui/dark.qss");
-    qApp->setStyleSheet(css);
-}
 void Window::tools(){
     auto git=menuBar()->addMenu("Git");
     auto gitRun=[this](QStringList args){
@@ -38,10 +33,10 @@ void Window::tools(){
             auto css=textFile(path=="custom"?config+"themes/custom.qss":path);
             QSaveFile f(config+"themes/custom.qss");
             if(css.isEmpty()||!f.open(QFile::WriteOnly)||f.write(css.toUtf8())<0||!f.commit())return warn("无法导入主题");
-            settings.setValue("theme","custom");theme(f.fileName());
+            settings.setValue("theme","custom");applySettings();
         }
     });
-    action(menu,"恢复默认主题",{},[this]{settings.remove("theme");theme(":/ui/dark.qss");});
+    action(menu,"恢复默认主题",{},[this]{settings.remove("theme");applySettings();});
     action(menu,"洛谷题目…","Ctrl+L",[this]{problem();});
     action(menu,"AI 修改当前文件…","Ctrl+I",[this]{agent();});
     action(menu,"打开配置目录",{},[this]{QDesktopServices::openUrl(QUrl::fromLocalFile(config));});
@@ -75,8 +70,8 @@ void Window::problem(){
 #endif
 }
 void Window::agent(){
-    QString endpoint=qEnvironmentVariable("SUPERDEV_AI_URL","https://api.openai.com/v1/chat/completions");
-    QString key=qEnvironmentVariable("SUPERDEV_AI_KEY");
+    QString endpoint=settings.value("endpoint",qEnvironmentVariable("SUPERDEV_AI_URL","https://api.openai.com/v1/chat/completions")).toString();
+    QString key=sessionKey.isEmpty()?qEnvironmentVariable("SUPERDEV_AI_KEY"):sessionKey;
     QUrl url(endpoint);
     if(url.scheme()!="https"&&!(url.scheme()=="http"&&(url.host()=="localhost"||url.host()=="127.0.0.1")))return warn("AI 接口需要 HTTPS 或本地 HTTP");
     if(key.isEmpty()&&url.host()=="api.openai.com")return warn("请设置 SUPERDEV_AI_KEY 环境变量，或用 SUPERDEV_AI_URL 指向本地兼容服务。");
@@ -87,7 +82,7 @@ void Window::agent(){
     QJsonArray messages{
         QJsonObject{{"role","system"},{"content","Return the complete revised source file only. No Markdown or explanation."}},
         QJsonObject{{"role","user"},{"content",task+"\n\nSource:\n"+original}}};
-    QJsonObject body{{"model",qEnvironmentVariable("SUPERDEV_AI_MODEL","gpt-4.1-mini")},{"messages",messages}};
+    QJsonObject body{{"model",settings.value("model",qEnvironmentVariable("SUPERDEV_AI_MODEL","gpt-4.1-mini")).toString()},{"messages",messages}};
     auto net=new QNetworkAccessManager(this);
     QNetworkRequest req(url);
     req.setTransferTimeout(120000);
@@ -108,4 +103,3 @@ void Window::agent(){
         auto c=target->textCursor();c.select(QTextCursor::Document);c.insertText(code);
     });
 }
-

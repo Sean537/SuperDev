@@ -101,6 +101,7 @@ class Window : public QMainWindow {
     }
 public:
     Window();
+    void firstRun(){if(!settings.value("guided").toBool())showFirstRun();}
     void open(QString file);
     void smoke();
 };

@@ -36,7 +36,8 @@ void Window::add(QString path,QString text){
     e->crlf=text.contains("\r\n");
     e->setPlainText(text);
     configureEditor(e);
-    auto title=path.isEmpty()?QString("未命名%1.cpp").arg(++serial):QFileInfo(path).fileName();
+    e->setProperty("ext",settings.value("defaultLang","C++")=="C"?".c":".cpp");
+    auto title=path.isEmpty()?trUI("未命名%1","Untitled %1").arg(++serial)+e->property("ext").toString():QFileInfo(path).fileName();
     int idx=tabs->addTab(e,title);tabs->setTabToolTip(idx,path);tabs->setCurrentIndex(idx);
     connect(e->document(),&QTextDocument::modificationChanged,this,[this,e,title](bool changed){
         int i=tabs->indexOf(e);if(i>=0)tabs->setTabText(i,(e->file.isEmpty()?title:QFileInfo(e->file).fileName())+(changed?" •":""));
@@ -77,7 +78,7 @@ void Window::open(QString path){
 bool Window::save(Editor *e,bool as){
     QString path=e->file;
     if(path.isEmpty()||as){
-        path=QFileDialog::getSaveFileName(this,"保存",path.isEmpty()?folder()+"/main.cpp":path,"C++ (*.cpp);;所有文件 (*)");
+        path=QFileDialog::getSaveFileName(this,"保存",path.isEmpty()?folder()+"/main"+e->property("ext").toString():path,"C / C++ (*.cpp *.c *.h *.hpp);;所有文件 (*)");
         if(path.isEmpty())return false;
     }
     if(settings.value("trim").toBool()){
@@ -110,7 +111,7 @@ bool Window::discard(Editor *e){
 void Window::closeTab(int i){
     auto e=editor(i);if(!e||!discard(e))return;
     tabs->removeTab(i);e->deleteLater();
-    if(!tabs->count())add({},sourceTemplate);
+    if(!tabs->count())add({},defaultText());
     refresh();
 }
 void Window::closeEvent(QCloseEvent *e){
