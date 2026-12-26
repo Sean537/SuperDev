@@ -40,6 +40,7 @@ try {
    }
  }
  $r|ConvertTo-Json -Depth 6
+ if(!$r.closePrompt){throw "Close prompt was not restored"}
  if(!$r.done -or $r.gallery -ne 28 -or $r.templates -ne 15 -or !$r.sample.Contains('样例通过') -or !$r.F11.Contains('sum=43') -or !$r.gdb.Contains('hit Breakpoint') -or $r.python.fg -ne 1 -or $r.CMake[1] -notmatch 'Built target' -or $r.window -ne 'ok' -or $r.powershell -ne 'ok' -or $r.inline -ne 'return 42;' -or $r.agent[0] -notmatch 'return 42' -or $r.agent[1] -notmatch 'answer'){throw "Native checks failed"}
 } finally {
  if($app -and !$app.HasExited){Stop-Process -Id $app.Id}

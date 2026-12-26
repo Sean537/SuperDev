@@ -4,6 +4,8 @@ Set-Location $PSScriptRoot
 function Assert-StudioStep { if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" } }
 
 $version=(Get-Content tauri-app/package.json -Raw | ConvertFrom-Json).version
+$manifest=Get-Content tauri-app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+if($manifest.version -ne $version -or (Get-Content tauri-app/src-tauri/Cargo.toml -Raw) -notmatch ('(?m)^version = "'+[regex]::Escape($version)+'"')){throw 'Inconsistent application versions'}
 $compiler="$QtRoot\Tools\mingw1510_64"
 $qt="$QtRoot\6.12.1\mingw_64"
 $env:Path="$QtRoot\Tools\CMake_64\bin;$QtRoot\Tools\Ninja;$compiler\bin;$qt\bin;$env:Path"
@@ -34,6 +36,9 @@ try {
     Assert-StudioStep
     npm.cmd run build
     Assert-StudioStep
+    if(Get-ChildItem dist/assets/native-*.js -ErrorAction SilentlyContinue){throw "Unexpected integration assets"}
+    cargo test --release --locked -j5 --manifest-path src-tauri/Cargo.toml
+    Assert-StudioStep
     cargo build --release --locked -j5 --manifest-path src-tauri/Cargo.toml
     Assert-StudioStep
 } finally {Pop-Location}
@@ -42,7 +47,8 @@ $data="$stage/packages/ide/data"
 $dest="dist/SuperDev-$version"
 New-Item -ItemType Directory -Path "$data/core","$data/licenses" -Force | Out-Null
 Copy-Item "$env:CARGO_TARGET_DIR/release/superdev.exe" "$data/SuperDev.exe"
-Copy-Item build-release/web/build/native/x64/WebView2Loader.dll,LICENSE,README.md $data
+Copy-Item build-release/web/build/native/x64/WebView2Loader.dll,LICENSE,README.md,CHANGELOG.md $data
+Copy-Item docs "$data/docs" -Recurse
 Copy-Item build-release/devhost.exe,"$qt/bin/Qt6Core.dll","$compiler/bin/libgcc_s_seh-1.dll","$compiler/bin/libstdc++-6.dll","$compiler/bin/libwinpthread-1.dll" "$data/core"
 Copy-Item devcpp_source_code/Templates,devcpp_source_code/Icons,examples $data -Recurse
 Copy-Item examples/Jackpot_c.txt "$data/Templates"
@@ -66,4 +72,9 @@ if(!$PortableOnly){
     & "$QtRoot\Tools\QtInstallerFramework\4.11\bin\binarycreator.exe" --offline-only --compression 1 -c "$stage/config.xml" -p "$stage/packages" "$dest-Setup.exe"
     Assert-StudioStep
 }
+$archives=@("$dest-Portable.zip")
+if(!$PortableOnly){$archives+="$dest-Setup.exe"}
+Get-FileHash -LiteralPath $archives -Algorithm SHA256 | ForEach-Object {
+    $_.Hash.ToLowerInvariant()+"  "+[IO.Path]::GetFileName($_.Path)
+} | Set-Content "$dest-SHA256.txt" -Encoding ascii
 Write-Output "Built $dest/SuperDev.exe"
