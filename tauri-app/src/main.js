@@ -247,8 +247,10 @@ async function moveDoc(d,to,idx){
  await display(to,d);tabUI()
 }
 function split(down=false){
+ const changed=vertical!==down
  vertical=down
  if(sets[1].docs.length||sets[1].empty){
+   if(changed)return tabUI()
    if(sets[1].docs.length){release(1);sets[0].docs.push(...sets[1].docs);sets[1].docs=[]}
    sets[1].empty=false;display(1,null,false);focus(0);tabUI();return
  }
@@ -722,9 +724,10 @@ async function build(mode){
  if(d?.special||!d)d=all().find(x=>!x.special)
  if(!d&&!proj)return toast('请先打开代码文件')
  if(d&&['html','htm'].includes(ext(d.name)))return preview(d)
- if(d&&!d.path&&!await save(d))return
- if(!await saveAll())return
  const suffix=ext(d?.name),script=suffix==='py'||suffix==='js'
+ if(proj&&!script){
+  for(const file of all())if(file.dirty&&proj.units.includes(file.path)&&!await save(file))return
+ }else if(d&&(d.dirty||!d.path)&&!await save(d))return
  const cwd=script?dir(d.path):proj?.root||dir(d.path)
  if(!script&&!p.compiler)return setup(1)
  if(terms.run?.running)await pty('run','stop')
@@ -757,18 +760,20 @@ async function build(mode){
   }
   if(mode==='sample'){
    showPanel('sample');$('#actual').textContent='正在运行…'
-   let r=await api('test_case',{tool,args,cwd,bin:dir(p.compiler),input:$('#stdin').value})
+   let r=await invoke('test_case',{tool,args,cwd,bin:dir(p.compiler),input:$('#stdin').value})
    let passed=!r.code&&r.out.trim().replaceAll('\r\n','\n')===$('#expected').value.trim()
    $('#actual').textContent=(passed?'✓ 样例通过':'× 未通过')+'\n'+r.out+r.error
    $('#actual').className=passed?'success':'error';return
   }
   if(mode==='debug'){
    renderSide('debug');$('aside').hidden=false
-   if(suffix==='py')args=['-m','pdb',d.path]
+   if(suffix==='py')args=['-m','pdb',...[...d.points].flatMap(n=>['-c','break '+n]),d.path]
+   else if(script)throw Error('JavaScript 暂不支持断点调试')
    else{
     let points=all().filter(x=>x.path).flatMap(x=>[...x.points].map(n=>`break '${x.path}':${n}`))
     let cmd=['set pagination off','set confirm off','file "'+tool+'"',...points,points.length?'run':'start','info locals']
     const file='.superdev/debug-web.gdb'
+    await api('ensureDebugDir',{path:cwd})
     await api('save',{path:cwd+'/'+file,text:cmd.join('\n')+'\n'})
     tool=ctx.tools.find(t=>dir(t)===dir(p.compiler)&&/^gdb(\.exe)?$/.test(base(t)))||p.gdb
     args=['-q','-x',file]
@@ -896,5 +901,8 @@ if(native){
 }
 await display(0);renderSide('explorer')
 for(let path of ctx.args)await open(path.replaceAll('\\','/'))
-if(!p.guided)setup()
+if(import.meta.env.MODE==='integration'&&native&&ctx.home.endsWith('/StudioTest')){
+ const {smoke}=await import('../tests/native')
+ await smoke({api,ctx,p,open,build,terms,sendTerm,renderSide,luogu,dispatch,active,$})
+}else if(!p.guided)setup()
 

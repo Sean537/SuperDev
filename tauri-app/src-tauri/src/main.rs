@@ -59,7 +59,7 @@ fn curl(url:&str)->Command{
 }
 fn output(cmd:&mut Command, input:&str)->Result<Value>{
     let mut child=cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(err)?;
-    if !input.is_empty(){child.stdin.take().unwrap().write_all(input.as_bytes()).map_err(err)?;}
+    if !input.is_empty(){let mut writer=child.stdin.take().unwrap();let bytes=input.as_bytes().to_vec();std::thread::spawn(move||{let _=writer.write_all(&bytes);});}
     let o=child.wait_with_output().map_err(err)?;
     Ok(json!({"code":o.status.code().unwrap_or(-1),"out":String::from_utf8_lossy(&o.stdout),"error":String::from_utf8_lossy(&o.stderr)}))
 }
@@ -144,6 +144,7 @@ fn handle(app:tauri::AppHandle,op:String,a:Value)->Result<Value>{
             }
             atomic(p,s("text").as_bytes())?;Ok(Value::Null)
         },
+        "ensureDebugDir"=>{fs::create_dir_all(p.join(".superdev")).map_err(err)?;Ok(Value::Null)},
         "mkdir"=>{fs::create_dir(p).map_err(err)?;Ok(Value::Null)},
         "copy"=>{let dest=Path::new(s("dest"));if dest.exists(){return Err("已存在同名文件".into());}fs::copy(p,dest).map_err(err)?;Ok(Value::Null)},
         "rename"=>{if Path::new(s("dest")).exists(){return Err("已存在同名文件".into());}fs::rename(p,s("dest")).map_err(err)?;Ok(Value::Null)},
@@ -260,6 +261,22 @@ async fn test_case(tool:String,args:Vec<String>,cwd:String,bin:String,input:Stri
 }
 fn main(){
     tauri::Builder::default()
+        .setup(|app|{
+            #[cfg(windows)]
+            if let Some(window)=app.get_webview_window("main"){
+                window.with_webview(|webview| {
+                    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_19,COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW};
+                    use windows_core::Interface;
+                    // Older runtimes do not expose a memory usage policy.
+                    unsafe {
+                        if let Ok(core)=webview.controller().CoreWebView2().and_then(|v|v.cast::<ICoreWebView2_19>()){
+                            let _=core.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+                        }
+                    }
+                })?;
+            }
+            Ok(())
+        })
         .manage(Sessions::default())
         .invoke_handler(tauri::generate_handler![dispatch,terminal,test_case])
         .run(tauri::generate_context!()).expect("Super Dev failed to start");

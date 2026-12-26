@@ -28,3 +28,7 @@ incremental = false
 opt-level = "s"
 strip = true
 codegen-units = 16
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
