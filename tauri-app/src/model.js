@@ -21,12 +21,13 @@ export const groups={
  file:['文件','new','project','open','folder','-','save','saveAs','saveAll','-','close','allClose'],
  edit:['编辑','undo','redo','-','cut','copy','paste','-','find','replace','goto','comment','format'],
  view:['视图','welcome','sidebar','panel','split','vertical','preview','palette','settings'],
- projectMenu:['项目','project','props','add','unload','tools'],
- runMenu:['运行','build','run','go','stop','-','debug','continue','step','into','out','point','-','shell','sample'],
+ projectMenu:['项目','project','props','add','unload','-','configure','cmakeBuild','tools'],
+ runMenu:['运行','build','run','go','external','stop','-','debug','continue','step','into','out','point','-','shell','sample'],
  gitMenu:['Git','git','init','changes','commit'],
  toolsMenu:['工具','tools','extensions','luogu','defaults','settings']
 }
 export const actions={
+ configure:['Settings2','配置 CMake 工程'],cmakeBuild:['Boxes','构建 CMake 工程'],external:['ExternalLink','在独立终端中编译运行'],
  new:['FilePlus2','新建文件','Ctrl+N'],project:['FolderPlus','新建项目','Ctrl+Shift+N'],open:['FolderOpen','打开文件','Ctrl+O'],folder:['FolderTree','打开文件夹','Ctrl+K'],save:['Save','保存','Ctrl+S'],saveAs:['FileText','另存为','Ctrl+Shift+S'],saveAll:['SaveAll','全部保存','Ctrl+Alt+S'],close:['X','关闭标签','Ctrl+W'],allClose:['PanelTop','关闭全部'],
  undo:['Undo2','撤销','Ctrl+Z'],redo:['Redo2','重做','Ctrl+Y'],cut:['Scissors','剪切','Ctrl+X'],copy:['Copy','复制','Ctrl+C'],paste:['ClipboardPaste','粘贴','Ctrl+V'],find:['Search','查找','Ctrl+F'],replace:['Replace','替换','Ctrl+H'],goto:['MoveRight','转到行','Ctrl+G'],comment:['CodeXml','切换注释','Ctrl+/'],format:['AlignLeft','格式化','Ctrl+Alt+L'],
  welcome:['House','欢迎页'],sidebar:['PanelLeft','切换侧栏','Ctrl+B'],panel:['PanelBottom','切换面板','Ctrl+J'],split:['Columns2','向右分栏','Ctrl+\\'],vertical:['Rows2','向下分栏'],preview:['MonitorPlay','网页预览'],palette:['Command','命令面板','Ctrl+Shift+P'],settings:['Settings','设置','Ctrl+,'],

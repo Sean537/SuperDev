@@ -333,6 +333,7 @@ async function settings(page='look',lang=p.defaultLang){
  if(page==='defaults')fields.innerHTML=field('defaultLang','新建文件默认语言','Ctrl+N 根据这里的选择创建。','select',Object.keys(p.templates))+`<div class="switch">${Object.keys(p.templates).map(k=>`<button data-lang="${k}" class="${lang===k?'active':''}">${k.toUpperCase()}</button>`).join('')}</div><div class="mini tall"></div><div class="end"><button id="resetSource">${ic('RotateCw')}恢复此语言的默认源</button></div>`
  if(page==='compiler')fields.innerHTML=field('compiler','C++ 编译器','选择 g++ 或 clang++。','path')+field('std','C++ 标准','GCC 和 Clang 的 -std 参数。','select',standards)+field('cstd','C 标准','独立于 C++ 的语言设置。','select',['gnu99','gnu11','gnu17','gnu23','c11','c17','c23'])+field('flags','C++ 编译参数','例如 -Wall -O2')+field('cflags','C 编译参数','附加到 C 编译命令末尾。')+field('link','链接参数','例如 -lws2_32')+field('gdb','调试器','GDB 可执行路径。','path')+field('format','格式化工具','使用 clang-format。','path')
  if(page==='runtime')fields.innerHTML=['python','node','git','cmake','shell'].map((k,i)=>field(k,['Python','Node.js','Git','CMake','Shell'][i],['运行 .py 文件的解释器。','执行 JavaScript 文件。','提供项目历史、差异和暂存。','CMake 工程配置和构建。','内置终端默认启动的程序。'][i],'path')).join('')+field('termSize','终端字号','设置字符大小。','number')
+ if(page==='runtime')fields.innerHTML+=field('external','F11 使用独立终端','仅 Windows，程序结束时窗口自动关闭。关闭后使用内置终端。','check')
  if(page==='keys'){
   fields.innerHTML=Object.entries(actions).filter(([,v])=>v[2]).map(([k,[icon,t]])=>`<label class="field"><b>${ic(icon)} ${t}</b><input readonly data-shortcut="${k}" value="${esc(shortcut(k))}"></label>`).join('')+'<button id="restore">恢复默认</button>'
   $$('[data-shortcut]').forEach(b=>b.onkeydown=e=>{e.preventDefault();if(['Shift','Control','Alt','Meta','Escape'].includes(e.key))return;const key=(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+(e.key.length===1?e.key.toUpperCase():e.key);if(Object.keys(actions).some(k=>shortcut(k)===key))return toast('快捷键已被使用',true);p.keys??={};p.keys[b.dataset.shortcut]=key;b.value=key;persist()})
@@ -496,6 +497,7 @@ async function gitPanel(body){
    b.oncontextmenu=e=>{e.preventDefault();popup(['changes',...(staged?['unstage']:[]),...(row[1]!==' '?['stage']:[])],e.clientX,e.clientY,{file,staged})}
    $('#status',body).append(b)
  }
+ if(head.startsWith('## No commits yet'))return
  let text=await git('log','--all','--topo-order','-100','--date=short','--format=%H%x09%P%x09%s%x09%an%x09%ad')
  const data=graph(text.trim().split(/\r?\n/).filter(Boolean).map(x=>x.split('\t')))
  const width=16+Math.max(1,...data.map(v=>v.before.length))*12,x=i=>10+i*12
@@ -503,12 +505,30 @@ async function gitPanel(body){
    let b=document.createElement('button');b.className='commit'
    const lines=edges.map(([a,j])=>`<path d="M${x(a)} 25 C${x(a)} 43 ${x(j)} 37 ${x(j)} 52" stroke="${colors[(a===lane?j:a)%6]}" />`).join('')
    b.innerHTML=`<svg width="${width}" height="52" fill="none" stroke-width="2">${before.map((v,j)=>`<path d="M${x(j)} 0 V25" stroke="${colors[j%6]}"/>`).join('')}${lines}<circle cx="${x(lane)}" cy="25" r="4.5" stroke="${colors[lane%6]}" fill="${i?'var(--panel)':colors[lane%6]}"/></svg><div><b>${esc(msg)}</b><small>${esc(hash.slice(0,7)+' · '+name+' · '+date)}</small></div>`
-   b.title=msg;b.onclick=async()=>log(await git('show','--stat','--patch',hash))
+   b.title=msg;b.onclick=async()=>diffView(hash.slice(0,7)+' · '+msg,await git('show','--no-color','--format=','--patch',hash))
    $('#history',body)?.append(b)
  }
 }
 
 
+async function diffView(title,patch){
+ const name='差异 · '+title
+ const render=node=>{
+  const rows=patch.trimEnd().split('\n')
+  const stats=[0,0]
+  const lines=rows.map(row=>{
+   let style='context'
+   if(/^(diff --git|index |--- |\+\+\+ |@@)/.test(row))style='meta'
+   else if(row.startsWith('+')){style='added';stats[0]++}
+   else if(row.startsWith('-')){style='removed';stats[1]++}
+   return `<div class="${style}">${esc(row)||' '}</div>`
+  })
+  node.innerHTML=`<div class="crumb">${ic('GitPullRequest')}${esc(title)}<div class="grow"></div><b class="success">+${stats[0]}</b><b class="error">−${stats[1]}</b></div><div class="diff scroller"><div>${patch?lines.join(''):'没有可显示的更改'}</div></div>`
+ }
+ let existing=all().find(d=>d.special&&d.name===name)
+ if(existing)existing.render=render
+ return special(name,'GitPullRequest',render)
+}
 async function special(name,icon,render){
  let found=all().find(d=>d.special&&d.name===name)
  if(found)return focusSource(found)
@@ -518,6 +538,7 @@ const progress=new Map()
 async function tools(){
  dismiss()
  await special('工具中心','Boxes',async node=>{
+  if(native){ctx.tools=await api('scan');detect();compilers()}
   let db=(await import('./catalog.json')).default
   const meta={
    GCC:['CodeXml','WinLibs GCC','C / C++ 编译与 GDB 调试，适合使用 GNU 扩展的工程。','#629dff'],
@@ -529,6 +550,12 @@ async function tools(){
   }
   node.innerHTML=`<div class="toolPage scroller"><div class="toolHeader"><div><h1>工具中心</h1><p>为 Windows x64 配置开发环境。压缩包校验后自动解压，安装程序需要手动启动。</p></div><button class="soft" data-act="settings">${ic('Settings2')} 环境设置</button></div><div class="toolsGrid">${Object.entries(meta).map(([key,[icon,title,hint,c]])=>`<div class="toolCard" data-tool="${key}" style="--brand:${c}"><div class="row"><span class="toolLogo">${ic(icon,26)}</span><div><h3>${title}</h3><small>${new URL(db[key][0].url).host}</small></div></div><p>${hint}</p><select>${db[key].map((v,i)=>`<option value="${i}">${esc(v.label)}  ${v.mb?' · '+v.mb+' MB':''}</option>`).join('')}</select><button class="soft download">${ic('CloudDownload')}从官方源下载</button><small class="downloadInfo"></small></div>`).join('')}</div>
   <h3>${ic('HardDrive')} 已发现的开发工具</h3><div class="installed">${ctx.tools.map(path=>`<div>${ic('CheckCircle2',16,'success')}${esc(path)}</div>`).join('')||'尚未检测到工具'}</div></div>`
+  const installed=$('.installed',node)
+  if(!installed)return
+  const refresh=document.createElement('button')
+  refresh.innerHTML=ic('RefreshCw')+' 重新检测'
+  refresh.onclick=()=>display(sets.findIndex(g=>g.active?.name==='工具中心'),all().find(d=>d.special&&d.name==='工具中心'))
+  installed.previousElementSibling.append(refresh)
   for(let card of $$('.toolCard',node)){
    const button=$('.download',card),select=$('select',card),details=$('.downloadInfo',card)
    const item=()=>db[card.dataset.tool][+select.value]
@@ -720,6 +747,26 @@ async function saveAll(){
  for(let d of all())if(d.dirty&&!await save(d))return false
  return true
 }
+async function cmake(configure){
+ if(busy)return toast('正在构建')
+ if(!root)return toast('请先打开含 CMakeLists.txt 的工程目录')
+ const dest=root+'/.superdev/cmake'
+ const args=configure?['-S',root,'-B',dest]:['--build',dest,'--parallel']
+ if(configure&&p.compiler){
+  if(navigator.userAgent.includes('Windows')&&/g\+\+\.exe$/i.test(p.compiler))args.push('-G','MinGW Makefiles')
+  args.push('-DCMAKE_CXX_COMPILER='+p.compiler)
+ }
+ if(!await ask('信任并执行 CMake 工程？',null,root+'\n构建脚本可以执行本机命令。输出目录为 '+dest))return
+ for(let d of all())if(d.dirty&&d.path?.startsWith(root+'/')&&!await save(d))return
+ busy=true
+ try{
+  const heading='❯ cmake '+args.join(' ')+'\n'
+  log(heading)
+  let r=await exec(p.cmake,args,root)
+  log(heading+r.out+r.error+(r.code?'\n构建命令失败':'\n✓ 完成'))
+  diagnostics(r.out+r.error)
+ }finally{busy=false}
+}
 async function build(mode){
  if(busy)return toast('正在构建')
  let d=active()
@@ -781,6 +828,10 @@ async function build(mode){
     args=['-q','-x',file]
    }
   }
+  if(mode==='external'||mode==='go'&&p.external){
+   if(!navigator.userAgent.includes('Windows'))throw Error('独立终端目前仅支持 Windows')
+   return await api('external',{tool,args,cwd,bin:dir(p.compiler)})
+  }
   await showPanel('run');await launch('run',tool,args,cwd,mode==='debug')
  }finally{run.disabled=false;busy=false}
 }
@@ -821,7 +872,8 @@ function palette(){
 async function dispatch(id,info={}){
  let d=info.doc||active(),path=info.path||d?.path,v=view()
  if(['explorer','search','git','outline','extensions'].includes(id)){$('aside').hidden=false;return renderSide(id)}
- if(['go','run','build','debug','sample'].includes(id))return build(id)
+ if(['go','run','build','debug','sample','external'].includes(id))return build(id)
+ if(id==='configure'||id==='cmakeBuild')return cmake(id==='configure')
  switch(id){
  case 'new':{
   let lang=p.defaultLang
@@ -873,7 +925,7 @@ async function dispatch(id,info={}){
  case 'init':if(!root)return toast('请先打开文件夹');await git('init');renderSide('git');break
  case 'commit':{let text=$('#message')?.value||await ask('提交已暂存的更改');if(!text)return;log(await git('commit','-m',text));renderSide('git');break}
  case 'stage':case 'unstage':await git(...(id==='stage'?['add']:['restore','--staged']),'--',info.file);renderSide('git');break
- case 'changes':log(await git('diff',...(info.staged?['--cached']:[]),...(info.file?['--',info.file]:[])));break
+ case 'changes':return diffView(info.file||'工作区',await git('diff','--no-color',...(info.staged?['--cached']:[]),...(info.file?['--',info.file]:[])))
  case 'copy':case 'cut':case 'paste':if(v){v.focus();if(id==='paste')v.dispatch(v.state.replaceSelection(await navigator.clipboard.readText()));else document.execCommand(id)}break
  case 'goto':{let n=await ask('转到行','1');if(n&&v)v.go(+n||1);break}
  case 'definition':case 'implementation':return navigate(id==='implementation')

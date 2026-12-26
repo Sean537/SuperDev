@@ -107,6 +107,14 @@ fn handle(app:tauri::AppHandle,op:String,a:Value)->Result<Value>{
             let prefs:Value=fs::read(config()).ok().and_then(|b|serde_json::from_slice(&b).ok()).unwrap_or(json!({}));
             Ok(json!({"home":path(&home()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).is_file()).collect::<Vec<_>>()}))
         },
+        "scan"=>Ok(json!(scan())),
+        #[cfg(windows)]
+        "external"=>{
+            use std::os::windows::process::CommandExt;
+            let mut cmd=program(s("tool"));
+            cmd.args(args).env("PATH",with_bin(s("bin"))).current_dir(s("cwd")).creation_flags(0x10);
+            cmd.spawn().map_err(err)?;Ok(Value::Null)
+        },
         "prefs"=>{atomic(&config(),&serde_json::to_vec_pretty(&a).map_err(err)?)?;Ok(Value::Null)},
         "pick"=>{
             let mut d=rfd::FileDialog::new();

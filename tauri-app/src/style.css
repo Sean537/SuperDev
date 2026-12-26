@@ -30,3 +30,4 @@ section{display:flex;flex-direction:column;position:relative}section.drop:after{
 
 .paper .katex{font-size:1.1em}.paper .katex-display,.paper pre{overflow-x:auto;overflow-y:hidden;padding-block:10px}.paper table{border-collapse:collapse;display:block;overflow:auto}.paper :is(td,th){padding:6px 14px;border:1px solid var(--border)}.paper th{background:var(--hover)}
 
+.diff{user-select:text;font:var(--size)/var(--line) var(--font);white-space:pre;tab-size:4}.diff>div{width:max-content;min-width:100%}.diff>div>div{padding:0 18px}.diff .meta{color:var(--accent);background:var(--wash)}.diff .added{background:#41d69524}.diff .removed{background:#ee45652b}
