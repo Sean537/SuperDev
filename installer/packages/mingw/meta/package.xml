@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package>
+    <DisplayName>MinGW-w64 GCC 15.1</DisplayName>
+    <Description>C/C++ compiler, GNU tools and debugger</Description>
+    <Version>15.1.0</Version>
+    <ReleaseDate>2026-12-26</ReleaseDate>
+    <Default>true</Default>
+</Package>
