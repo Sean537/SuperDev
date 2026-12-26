@@ -4,6 +4,10 @@ version = "0.3.0"
 edition = "2021"
 license = "GPL-3.0-only"
 
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
