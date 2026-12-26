@@ -1,50 +1,142 @@
 // Only imported by the isolated Vite integration build.
-export async function smoke({api,ctx,p,open,build,terms,sendTerm,renderSide,luogu,dispatch,active,$}){
- const results={},home=ctx.home, sleep=ms=>new Promise(r=>setTimeout(r,ms))
- const note=async(k,v)=>{results[k]=v;await api('save',{path:home+'/results.json',text:JSON.stringify(results,null,2)})}
- const until=async f=>{for(let i=0;i<80;i++){if(f())return;await sleep(150)}throw Error('timeout '+f)}
- const run=async(k,f)=>{await note(k,'started');try{await note(k,await f())}catch(e){await note(k,String(e)+' '+($('#log')?.textContent||'').slice(-360))}}
- const termText=()=>{let buffer=terms.run.term.buffer.active;return Array.from({length:buffer.length},(_,i)=>buffer.getLine(i).translateToString(true)).join('\n').trim()}
- p.compiler='H:/Qt/Tools/mingw1510_64/bin/g++.exe'
- p.python='C:/Python314/python.exe'
- await run('project',async()=>{await open(home+'/sum.dev');return active().name})
- await run('clangd',async()=>{
-   const text='int multiply(int a,int b){return a*b;}\nint main(){return multiply(2,3);}'
-   const options={tool:p.clangd,root:home,compiler:p.compiler,bin:p.compiler.slice(0,-8),flags:['-std=gnu++20']}
-   return api('semantic',{method:'definition',options,path:home+'/main.cpp',language:'cpp',text,position:{line:1,character:20}})
- })
- await run('sample',async()=>{
-   $('#stdin').value='19 23\n';$('#expected').value='sum=42';await build('sample')
-   return $('#actual').textContent+' '+$('#log').textContent.slice(-200)
- })
- await run('F11',async()=>{
-   await build('go');await sleep(600);await sendTerm('run','21 22\r')
-   await until(()=>!terms.run.running);await sleep(250);return termText()
- })
- await run('gdb',async()=>{
-   active().points.add(7)
-   await build('debug')
-   try{
-    await until(()=>termText().includes('(gdb)'))
-    return termText().slice(-450)
-   }finally{await sendTerm('run','quit\r')}
- })
- await run('git',async()=>{await renderSide('git');return document.querySelectorAll('#history svg').length})
- await run('python',async()=>{
-   await open(home+'/ansi.py');await build('go')
-   await until(()=>termText().includes('COLOR'))
-   let buffer=terms.run.term.buffer.active,fg
-   for(let i=0;i<buffer.length;i++){let l=buffer.getLine(i),n=l.translateToString(true).indexOf('COLOR');if(n>=0)fg=l.getCell(n).getFgColor()}
-   const cursor=buffer.cursorX
-   await sendTerm('run','123\r');await until(()=>!terms.run.running);await sleep(250)
-   return {fg,cursor,text:termText()}
- })
- await run('CMake',async()=>{
-  const answer=async id=>{const operation=dispatch(id);await until(()=>document.querySelector('[data-answer=yes]'));document.querySelector('[data-answer=yes]').click();await operation;return $('#log').textContent.slice(-170)}
-  return [await answer('configure'),await answer('cmakeBuild')]
- })
- await run('preview',async()=>{await open(home+'/web.html');await dispatch('preview');return $('iframe').srcdoc})
- await run('luogu',async()=>{await luogu();await until(()=>$('.paper h1')||$('.paper')&&!$('.loading'));return [$('.paper').textContent.slice(0,150),$('#cases').innerText,document.querySelectorAll('.katex').length]})
- await run('templates',async()=>{await dispatch('project');return document.querySelectorAll('[data-spec]').length})
- await note('done',true)
+export async function smoke({
+  api,
+  ctx,
+  p,
+  open,
+  build,
+  terms,
+  sendTerm,
+  renderSide,
+  luogu,
+  dispatch,
+  active,
+  $,
+}) {
+  const results = {},
+    home = ctx.home,
+    sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  const note = async (k, v) => {
+    results[k] = v
+    await api('save', { path: home + '/results.json', text: JSON.stringify(results, null, 2) })
+  }
+  const until = async (f) => {
+    for (let i = 0; i < 80; i++) {
+      if (f()) return
+      await sleep(150)
+    }
+    throw Error('timeout ' + f)
+  }
+  const run = async (k, f) => {
+    await note(k, 'started')
+    try {
+      await note(k, await f())
+    } catch (e) {
+      await note(k, String(e) + ' ' + ($('#log')?.textContent || '').slice(-360))
+    }
+  }
+  const termText = () => {
+    let buffer = terms.run.term.buffer.active
+    return Array.from({ length: buffer.length }, (_, i) => buffer.getLine(i).translateToString(true))
+      .join('\n')
+      .trim()
+  }
+  p.compiler = 'H:/Qt/Tools/mingw1510_64/bin/g++.exe'
+  p.python = 'C:/Python314/python.exe'
+  await run('project', async () => {
+    await open(home + '/sum.dev')
+    return active().name
+  })
+  await run('clangd', async () => {
+    const text = 'int multiply(int a,int b){return a*b;}\nint main(){return multiply(2,3);}'
+    const options = {
+      tool: p.clangd,
+      root: home,
+      compiler: p.compiler,
+      bin: p.compiler.slice(0, -8),
+      flags: ['-std=gnu++20'],
+    }
+    return api('semantic', {
+      method: 'definition',
+      options,
+      path: home + '/main.cpp',
+      language: 'cpp',
+      text,
+      position: { line: 1, character: 20 },
+    })
+  })
+  await run('sample', async () => {
+    $('#stdin').value = '19 23\n'
+    $('#expected').value = 'sum=42'
+    await build('sample')
+    return $('#actual').textContent + ' ' + $('#log').textContent.slice(-200)
+  })
+  await run('F11', async () => {
+    await build('go')
+    await sleep(600)
+    await sendTerm('run', '21 22\r')
+    await until(() => !terms.run.running)
+    await sleep(250)
+    return termText()
+  })
+  await run('gdb', async () => {
+    active().points.add(7)
+    await build('debug')
+    try {
+      await until(() => termText().includes('(gdb)'))
+      return termText().slice(-450)
+    } finally {
+      await sendTerm('run', 'quit\r')
+    }
+  })
+  await run('git', async () => {
+    await renderSide('git')
+    return document.querySelectorAll('#history svg').length
+  })
+  await run('python', async () => {
+    await open(home + '/ansi.py')
+    await build('go')
+    await until(() => termText().includes('COLOR'))
+    let buffer = terms.run.term.buffer.active,
+      fg
+    for (let i = 0; i < buffer.length; i++) {
+      let l = buffer.getLine(i),
+        n = l.translateToString(true).indexOf('COLOR')
+      if (n >= 0) fg = l.getCell(n).getFgColor()
+    }
+    const cursor = buffer.cursorX
+    await sendTerm('run', '123\r')
+    await until(() => !terms.run.running)
+    await sleep(250)
+    return { fg, cursor, text: termText() }
+  })
+  await run('CMake', async () => {
+    const answer = async (id) => {
+      const operation = dispatch(id)
+      await until(() => document.querySelector('[data-answer=yes]'))
+      document.querySelector('[data-answer=yes]').click()
+      await operation
+      return $('#log').textContent.slice(-170)
+    }
+    return [await answer('configure'), await answer('cmakeBuild')]
+  })
+  await run('preview', async () => {
+    await open(home + '/web.html')
+    await dispatch('preview')
+    return $('iframe').srcdoc
+  })
+  await run('luogu', async () => {
+    await luogu()
+    await until(() => $('.paper h1') || ($('.paper') && !$('.loading')))
+    return [
+      $('.paper').textContent.slice(0, 150),
+      $('#cases').innerText,
+      document.querySelectorAll('.katex').length,
+    ]
+  })
+  await run('templates', async () => {
+    await dispatch('project')
+    return document.querySelectorAll('[data-spec]').length
+  })
+  await note('done', true)
 }

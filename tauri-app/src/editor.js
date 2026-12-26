@@ -1,75 +1,214 @@
-import {basicSetup} from 'codemirror'
-import {EditorView,keymap,gutter,GutterMarker,ViewPlugin} from '@codemirror/view'
-import {EditorState,Compartment} from '@codemirror/state'
-import {indentWithTab,undo,redo,indentMore,indentLess,toggleComment} from '@codemirror/commands'
-import {openSearchPanel,findNext} from '@codemirror/search'
-import {autocompletion,completeFromList,snippetCompletion,startCompletion} from '@codemirror/autocomplete'
-import {indentUnit,syntaxHighlighting,HighlightStyle} from '@codemirror/language'
-import {tags as t} from '@lezer/highlight'
-import {cpp} from '@codemirror/lang-cpp'
-import {python} from '@codemirror/lang-python'
-import {javascript} from '@codemirror/lang-javascript'
-import {html} from '@codemirror/lang-html'
-import {css} from '@codemirror/lang-css'
-import {json} from '@codemirror/lang-json'
-import {ext} from './icons'
-const languages={cpp,c,cc:cpp,cxx:cpp,h:cpp,hpp:cpp,rc:cpp,py:python,js:javascript,jsx:()=>javascript({jsx:true}),ts:()=>javascript({typescript:true}),html,htm:html,css,json}
-function c(){return cpp()}
-const highlight=HighlightStyle.define([
- {tag:[t.keyword,t.controlKeyword,t.modifier,t.operatorKeyword],color:'var(--kw)'},
- {tag:[t.string,t.special(t.string),t.regexp,t.attributeValue],color:'var(--string)'},
- {tag:[t.typeName,t.className,t.tagName,t.standard(t.variableName)],color:'var(--type)'},
- {tag:[t.number,t.bool,t.null,t.literal],color:'var(--num)'},
- {tag:[t.comment,t.lineComment,t.blockComment],color:'var(--comment)',fontStyle:'italic'},
- {tag:[t.function(t.variableName),t.function(t.propertyName),t.definition(t.function(t.variableName))],color:'var(--fn)'},
- {tag:[t.meta,t.processingInstruction,t.macroName],color:'var(--accent)'}
-])
-class Dot extends GutterMarker{toDOM(){let e=document.createElement('span');e.className='breakdot';return e}}
-const dot=new Dot
-const settings=new Compartment
-function options(p){
- return [EditorState.tabSize.of(+p.tab),indentUnit.of(' '.repeat(+p.tab)),...(p.wrap?[EditorView.lineWrapping]:[])]
+import { basicSetup } from 'codemirror'
+import { EditorView, keymap, gutter, GutterMarker, ViewPlugin } from '@codemirror/view'
+import { EditorState, Compartment } from '@codemirror/state'
+import { indentWithTab, undo, redo, indentMore, indentLess, toggleComment } from '@codemirror/commands'
+import { openSearchPanel, findNext } from '@codemirror/search'
+import {
+  autocompletion,
+  completeFromList,
+  snippetCompletion,
+  startCompletion,
+} from '@codemirror/autocomplete'
+import { indentUnit, syntaxHighlighting, HighlightStyle } from '@codemirror/language'
+import { tags as t } from '@lezer/highlight'
+import { cpp } from '@codemirror/lang-cpp'
+import { python } from '@codemirror/lang-python'
+import { javascript } from '@codemirror/lang-javascript'
+import { html } from '@codemirror/lang-html'
+import { css } from '@codemirror/lang-css'
+import { json } from '@codemirror/lang-json'
+import { ext } from './icons'
+const languages = {
+  cpp,
+  c,
+  cc: cpp,
+  cxx: cpp,
+  h: cpp,
+  hpp: cpp,
+  rc: cpp,
+  py: python,
+  js: javascript,
+  jsx: () => javascript({ jsx: true }),
+  ts: () => javascript({ typescript: true }),
+  html,
+  htm: html,
+  css,
+  json,
 }
-export function create(parent,doc,p,onChange=()=>{},action=()=>{}){
- let language=(languages[ext(doc.name)]||(()=>null))()
- let lang=ext(doc.name), guard=false
- const clang=async ctx=>{
-  if(!p.semantic||!doc.path)return null
-  const match=ctx.matchBefore(/[A-Za-z_]\w*/)
-  if(!ctx.explicit&&!match&&!ctx.matchBefore(/(?:\.|::|->)/))return null
-  const result=await action('completion',ctx)
-  if(ctx.aborted||!result)return null
-  const items=result.items||result
-  return {from:match?.from??ctx.pos,options:items.map(item=>({
-    label:item.filterText||item.label.trim(),detail:item.detail||item.label,
-    type:({2:'method',3:'function',4:'constructor',5:'property',6:'variable',7:'class',14:'keyword'})[item.kind]||'text',
-    apply:item.textEdit?.newText||item.insertText||item.label.trim()
-  })),validFor:/^\w*$/}
- }
- const source=ctx=>{
-  const word=ctx.matchBefore(/[\w$]+/)
-  if(!word&&!ctx.explicit||word&&word.text.length<2&&!ctx.explicit)return null
-  let snippets=(p.extensions||[]).flatMap(x=>x.snippets||[]).filter(x=>x.ext.includes(lang)||x.ext.includes('*')).map(x=>snippetCompletion(x.body,{label:x.prefix,detail:x.name,type:'text'}))
-  let names=[...new Set(ctx.state.doc.toString().match(/[a-zA-Z_]\w{2,}/g)||[])].filter(x=>x!==word?.text).slice(0,400)
-  return {from:word?.from??ctx.pos,options:[...snippets,...names.map(label=>({label,type:'variable'}))],validFor:/^\w*$/}
- }
- const marks=gutter({class:'breaks',lineMarker:(v,line)=>doc.points?.has(v.state.doc.lineAt(line.from).number)?dot:null,
-    domEventHandlers:{mousedown(v,line){const n=v.state.doc.lineAt(line.from).number;doc.points??=new Set;doc.points.has(n)?doc.points.delete(n):doc.points.add(n);v.dispatch({effects:settings.reconfigure(options(p))});action('point',n);return true}},
-    lineMarkerChange:()=>true})
- const view=new EditorView({parent,state:doc.state||EditorState.create({doc:doc.text||'',extensions:[
-    marks,basicSetup,syntaxHighlighting(highlight),settings.of(options(p)),
-    ...(language?[language,language.language.data.of({autocomplete:source}),language.language.data.of({autocomplete:clang})]:[]),
-    keymap.of([indentWithTab]),EditorView.updateListener.of(u=>{
-      if(u.docChanged&&!guard){doc.text=u.state.doc.toString();doc.dirty=true;onChange(doc)}
-      if(u.selectionSet||u.docChanged){let pos=u.state.selection.main.head,l=u.state.doc.lineAt(pos);action('pos',[l.number,pos-l.from+1])}
-    }),
-    EditorView.domEventHandlers({focus(){action('focus')},contextmenu(e){e.preventDefault();action('context',e);return true},
-      mousedown(e,v){if(e.ctrlKey){const pos=v.posAtCoords(e);if(pos!=null)v.dispatch({selection:{anchor:pos}});action('definition');return true}},
-      keyup(e){if(e.key==='(')action('hint');if(['Escape',')'].includes(e.key))action('unhint')},
-      wheel(e){if(e.ctrlKey){e.preventDefault();action('zoom',e.deltaY<0?1:-1);return true}}})
- ]})})
- view.go=(n,col=1)=>{let line=view.state.doc.line(Math.min(Math.max(1,n),view.state.doc.lines));let anchor=Math.min(line.to,line.from+col-1);view.dispatch({selection:{anchor},effects:EditorView.scrollIntoView(anchor,{y:'center'})});view.focus()}
- view.run=k=>({undo,redo,find:openSearchPanel,replace:openSearchPanel,next:findNext,comment:toggleComment,complete:startCompletion,indent:indentMore,outdent:indentLess}[k]?.(view))
- view.configure=()=>view.dispatch({effects:settings.reconfigure(options(p))})
- return view
+function c() {
+  return cpp()
+}
+const highlight = HighlightStyle.define([
+  { tag: [t.keyword, t.controlKeyword, t.modifier, t.operatorKeyword], color: 'var(--kw)' },
+  { tag: [t.string, t.special(t.string), t.regexp, t.attributeValue], color: 'var(--string)' },
+  { tag: [t.typeName, t.className, t.tagName, t.standard(t.variableName)], color: 'var(--type)' },
+  { tag: [t.number, t.bool, t.null, t.literal], color: 'var(--num)' },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--comment)', fontStyle: 'italic' },
+  {
+    tag: [t.function(t.variableName), t.function(t.propertyName), t.definition(t.function(t.variableName))],
+    color: 'var(--fn)',
+  },
+  { tag: [t.meta, t.processingInstruction, t.macroName], color: 'var(--accent)' },
+])
+class Dot extends GutterMarker {
+  toDOM() {
+    let e = document.createElement('span')
+    e.className = 'breakdot'
+    return e
+  }
+}
+const dot = new Dot()
+const settings = new Compartment()
+function options(p) {
+  return [
+    EditorState.tabSize.of(+p.tab),
+    indentUnit.of(' '.repeat(+p.tab)),
+    ...(p.wrap ? [EditorView.lineWrapping] : []),
+  ]
+}
+export function create(parent, doc, p, onChange = () => {}, action = () => {}) {
+  let language = (languages[ext(doc.name)] || (() => null))()
+  let lang = ext(doc.name),
+    guard = false
+  const clang = async (ctx) => {
+    if (!p.semantic || !doc.path) return null
+    const match = ctx.matchBefore(/[A-Za-z_]\w*/)
+    if (!ctx.explicit && !match && !ctx.matchBefore(/(?:\.|::|->)/)) return null
+    const result = await action('completion', ctx)
+    if (ctx.aborted || !result) return null
+    const items = result.items || result
+    return {
+      from: match?.from ?? ctx.pos,
+      options: items.map((item) => ({
+        label: item.filterText || item.label.trim(),
+        detail: item.detail || item.label,
+        type:
+          {
+            2: 'method',
+            3: 'function',
+            4: 'constructor',
+            5: 'property',
+            6: 'variable',
+            7: 'class',
+            14: 'keyword',
+          }[item.kind] || 'text',
+        apply: item.textEdit?.newText || item.insertText || item.label.trim(),
+      })),
+      validFor: /^\w*$/,
+    }
+  }
+  const source = (ctx) => {
+    const word = ctx.matchBefore(/[\w$]+/)
+    if ((!word && !ctx.explicit) || (word && word.text.length < 2 && !ctx.explicit)) return null
+    let snippets = (p.extensions || [])
+      .flatMap((x) => x.snippets || [])
+      .filter((x) => x.ext.includes(lang) || x.ext.includes('*'))
+      .map((x) => snippetCompletion(x.body, { label: x.prefix, detail: x.name, type: 'text' }))
+    let names = [...new Set(ctx.state.doc.toString().match(/[a-zA-Z_]\w{2,}/g) || [])]
+      .filter((x) => x !== word?.text)
+      .slice(0, 400)
+    return {
+      from: word?.from ?? ctx.pos,
+      options: [...snippets, ...names.map((label) => ({ label, type: 'variable' }))],
+      validFor: /^\w*$/,
+    }
+  }
+  const marks = gutter({
+    class: 'breaks',
+    lineMarker: (v, line) => (doc.points?.has(v.state.doc.lineAt(line.from).number) ? dot : null),
+    domEventHandlers: {
+      mousedown(v, line) {
+        const n = v.state.doc.lineAt(line.from).number
+        doc.points ??= new Set()
+        doc.points.has(n) ? doc.points.delete(n) : doc.points.add(n)
+        v.dispatch({ effects: settings.reconfigure(options(p)) })
+        action('point', n)
+        return true
+      },
+    },
+    lineMarkerChange: () => true,
+  })
+  const view = new EditorView({
+    parent,
+    state:
+      doc.state ||
+      EditorState.create({
+        doc: doc.text || '',
+        extensions: [
+          marks,
+          basicSetup,
+          syntaxHighlighting(highlight),
+          settings.of(options(p)),
+          ...(language
+            ? [
+                language,
+                language.language.data.of({ autocomplete: source }),
+                language.language.data.of({ autocomplete: clang }),
+              ]
+            : []),
+          keymap.of([indentWithTab]),
+          EditorView.updateListener.of((u) => {
+            if (u.docChanged && !guard) {
+              doc.text = u.state.doc.toString()
+              doc.dirty = true
+              onChange(doc)
+            }
+            if (u.selectionSet || u.docChanged) {
+              let pos = u.state.selection.main.head,
+                l = u.state.doc.lineAt(pos)
+              action('pos', [l.number, pos - l.from + 1])
+            }
+          }),
+          EditorView.domEventHandlers({
+            focus() {
+              action('focus')
+            },
+            contextmenu(e) {
+              e.preventDefault()
+              action('context', e)
+              return true
+            },
+            mousedown(e, v) {
+              if (e.ctrlKey) {
+                const pos = v.posAtCoords(e)
+                if (pos != null) v.dispatch({ selection: { anchor: pos } })
+                action('definition')
+                return true
+              }
+            },
+            keyup(e) {
+              if (e.key === '(') action('hint')
+              if (['Escape', ')'].includes(e.key)) action('unhint')
+            },
+            wheel(e) {
+              if (e.ctrlKey) {
+                e.preventDefault()
+                action('zoom', e.deltaY < 0 ? 1 : -1)
+                return true
+              }
+            },
+          }),
+        ],
+      }),
+  })
+  view.go = (n, col = 1) => {
+    let line = view.state.doc.line(Math.min(Math.max(1, n), view.state.doc.lines))
+    let anchor = Math.min(line.to, line.from + col - 1)
+    view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'center' }) })
+    view.focus()
+  }
+  view.run = (k) =>
+    ({
+      undo,
+      redo,
+      find: openSearchPanel,
+      replace: openSearchPanel,
+      next: findNext,
+      comment: toggleComment,
+      complete: startCompletion,
+      indent: indentMore,
+      outdent: indentLess,
+    })[k]?.(view)
+  view.configure = () => view.dispatch({ effects: settings.reconfigure(options(p)) })
+  return view
 }
