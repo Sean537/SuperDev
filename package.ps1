@@ -20,11 +20,11 @@ cmake --install build-release --prefix "$stage/packages/ide/data"
 Assert-BuildStep
 windeployqt --release --no-translations --qmldir ui "$stage/packages/ide/data/SuperDev.exe"
 Assert-BuildStep
-Copy-ReleaseTree "$stage/packages/ide/data" dist/SuperDev
-Copy-ReleaseTree $compiler dist/SuperDev/compilers/MinGW
+Copy-ReleaseTree "$stage/packages/ide/data" dist/SuperDev-0.2
+tar.exe -a -cf dist/SuperDev-0.2-Portable.zip -C "$stage/packages/ide/data" .
+Assert-BuildStep
 if(!$PortableOnly){
     Copy-ReleaseTree installer/packages "$stage/packages"
-    Copy-ReleaseTree $compiler "$stage/packages/mingw/data/compilers/MinGW"
-    & "$QtRoot\Tools\QtInstallerFramework\4.11\bin\binarycreator.exe" --offline-only --compression 1 -c installer/config.xml -p "$stage/packages" dist/SuperDev-Setup.exe
+    & "$QtRoot\Tools\QtInstallerFramework\4.11\bin\binarycreator.exe" --offline-only --compression 1 -c installer/config.xml -p "$stage/packages" dist/SuperDev-0.2-Setup.exe
     Assert-BuildStep
 }

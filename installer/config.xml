@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Installer>
     <Name>Super Dev</Name>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Title>Super Dev</Title>
     <Publisher>Super Dev contributors</Publisher>
     <StartMenuDir>Super Dev</StartMenuDir>

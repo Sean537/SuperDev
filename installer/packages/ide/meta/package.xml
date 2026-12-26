@@ -2,7 +2,7 @@
 <Package>
     <DisplayName>Super Dev IDE</DisplayName>
     <Description>Qt 6 editor and runtime</Description>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <ReleaseDate>2026-12-26</ReleaseDate>
     <ForcedInstallation>true</ForcedInstallation>
     <Script>install.qs</Script>

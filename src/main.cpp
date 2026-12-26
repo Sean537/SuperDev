@@ -6,6 +6,7 @@
 Window::Window(){
     QDir().mkpath(config+"themes");
     QDir().mkpath(home+"/plugins");
+    QDir().mkpath(home+"/compilers");
     sourceTemplate=settings.value("template","#include <iostream>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}\n").toString();
     theme(settings.value("theme",":/ui/dark.qss").toString());
     resize(1220,800);
