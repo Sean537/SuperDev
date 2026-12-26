@@ -20,6 +20,7 @@ const api = async (op, a = {}) => {
   throw Error('本地文件与工具链需要在 Super Dev 桌面端使用')
 }
 const ctx = await api('init')
+const dataRoot = ctx.dataRoot || ctx.home
 const p = Object.assign(structuredClone(defaults), ctx.prefs)
 p.endpoint ||= ctx.endpoint || 'https://api.openai.com/v1/chat/completions'
 p.model ||= ctx.model || 'gpt-4.1-mini'
@@ -906,7 +907,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
     compiler: ['Hammer', '编译与调试', '项目中的独立编译选项可能覆盖全局参数。'],
     runtime: ['Terminal', '运行环境', '可使用程序名或可执行文件的绝对路径。'],
     keys: ['Keyboard', '键盘快捷键', '点选快捷键并按下新的组合键。'],
-    layout: ['PanelLeft', '布局与存储', '配置保存在程序的 config 目录。'],
+    layout: ['PanelLeft', '布局与存储', '配置位置　' + esc(dataRoot + '/config')],
   }
   pages.assistant = ['Sparkles', 'AI 助手', '使用兼容 Chat Completions 的服务。仅在主动调用时发送代码。']
   let [icon, name, help] = pages[page]
@@ -1078,13 +1079,13 @@ async function settings(page = 'look', lang = p.defaultLang) {
       if (el.isConnected) m.fontPicker($('[data-key=font]', el), api)
     })
   if ($('#config')) {
-    $('#config').onclick = () => api('reveal', { path: ctx.home + '/config' })
+    $('#config').onclick = () => api('reveal', { path: dataRoot + '/config' })
     fields.insertAdjacentHTML(
       'beforeend',
       `<div class="row configBtns"><button id="exportPrefs" class="soft">${ic('Download')}导出设置 ZIP</button><button id="importPrefs" class="soft">${ic('FolderOpen')}导入设置 ZIP</button></div><p>包含主题、默认源、扩展和工具路径。不会包含最近文件、密钥、备份或浏览器数据。</p>`,
     )
     $('#exportPrefs').onclick = async () => {
-      const path = await pick('save', 'SuperDev-settings.zip', ctx.home)
+      const path = await pick('save', 'SuperDev-settings.zip', dataRoot)
       if (!path) return
       const { pack } = await import('./preferences')
       await api('exportPrefs', {
@@ -1094,7 +1095,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
       toast('设置已导出')
     }
     $('#importPrefs').onclick = async () => {
-      const path = await pick('file', '', ctx.home)
+      const path = await pick('file', '', dataRoot)
       if (!path) return
       const { unpack } = await import('./preferences')
       const prefs = unpack(await api('importPrefs', { path }), p)
@@ -1107,7 +1108,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
       )
         return
       await api('save', {
-        path: ctx.home + '/config/studio.before-import.json',
+        path: dataRoot + '/config/studio.before-import.json',
         text: JSON.stringify(p, null, 2),
       })
       Object.assign(p, prefs)
@@ -1702,7 +1703,7 @@ async function tools() {
           !(await ask(
             '确认下载 ' + card.dataset.tool + '？',
             null,
-            v.url + '\n\n保存到 ' + ctx.home + '/tools/' + v.id,
+            v.url + '\n\n保存到 ' + dataRoot + '/tools/' + v.id,
           ))
         )
           return
@@ -2240,7 +2241,7 @@ function shellBar() {
 }
 async function showPanel(id) {
   if (id === 'shell' || id === 'newShell') {
-    const cwd = root || ctx.home
+    const cwd = root || dataRoot
     const profile = terminalPlan(p, cwd)
     if (profile.external) return api('external', { ...profile, cwd, bin: dir(p.compiler) })
     if (id === 'shell' && lastShell && shells.get(lastShell).key === JSON.stringify(profile)) id = lastShell

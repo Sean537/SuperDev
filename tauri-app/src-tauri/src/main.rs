@@ -25,8 +25,30 @@ fn err(e: impl std::fmt::Display) -> String {
 fn home() -> PathBuf {
     std::env::current_exe().unwrap().parent().unwrap().into()
 }
+// Only the installer adds this marker. Portable distributions stay self-contained.
+fn data_root_for(app: &Path, local: Option<PathBuf>) -> PathBuf {
+    if app.join("installed.flag").is_file() {
+        if let Some(base) = local.filter(|v| v.is_absolute()) {
+            return base.join("Super Dev");
+        }
+    }
+    app.to_owned()
+}
+fn data_root() -> PathBuf {
+    data_root_for(&home(), std::env::var_os("LOCALAPPDATA").map(PathBuf::from))
+}
 fn config() -> PathBuf {
-    home().join("config").join("studio.json")
+    data_root().join("config").join("studio.json")
+}
+#[test]
+fn installed_and_portable_data_are_separate() {
+    let app = tempfile::tempdir().unwrap();
+    let local = tempfile::tempdir().unwrap();
+    let path = || data_root_for(app.path(), Some(local.path().to_owned()));
+    assert_eq!(path(), app.path());
+    fs::write(app.path().join("installed.flag"), b"1").unwrap();
+    assert_eq!(path(), local.path().join("Super Dev"));
+    assert_eq!(data_root_for(app.path(), None), app.path());
 }
 fn path(p: &Path) -> String {
     p.to_string_lossy().replace('\\', "/")
@@ -89,7 +111,7 @@ fn scan() -> Vec<String> {
     }
     for d in [
         home().join("compilers"),
-        home().join("tools"),
+        data_root().join("tools"),
         "H:/Qt/Tools".into(),
         "C:/Qt/Tools".into(),
     ] {
@@ -185,7 +207,7 @@ fn install(app: &tauri::AppHandle, id: &str, url: &str, hash: &str) -> Result<Va
     {
         return Err("Unknown download".into());
     }
-    let dir = home().join("tools");
+    let dir = data_root().join("tools");
     fs::create_dir_all(&dir).map_err(err)?;
     let tmp = tempfile::tempdir_in(&dir).map_err(err)?;
     let name = url.rsplit('/').next().unwrap().replace("%20", " ");
@@ -268,13 +290,13 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
     let args: Vec<String> = serde_json::from_value(a["args"].clone()).unwrap_or_default();
     match op.as_str() {
         "init" => {
-            fs::create_dir_all(home().join("config")).map_err(err)?;
+            fs::create_dir_all(data_root().join("config")).map_err(err)?;
             let prefs: Value = fs::read(config())
                 .ok()
                 .and_then(|b| serde_json::from_slice(&b).ok())
                 .unwrap_or(json!({}));
             Ok(
-                json!({"endpoint":assistant::endpoint(),"model":assistant::model(),"home":path(&home()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).exists()).collect::<Vec<_>>()}),
+                json!({"endpoint":assistant::endpoint(),"model":assistant::model(),"home":path(&home()),"dataRoot":path(&data_root()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).exists()).collect::<Vec<_>>()}),
             )
         }
         "helpLink" => help::open(s("key")),
@@ -392,7 +414,7 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
             if !fs::symlink_metadata(p).map_err(err)?.is_file() {
                 return Err("仅允许删除普通文件".into());
             }
-            let dir = home().join("config/deleted");
+            let dir = data_root().join("config/deleted");
             fs::create_dir_all(&dir).map_err(err)?;
             let archive = tempfile::Builder::new()
                 .prefix("deleted-")
@@ -770,7 +792,7 @@ fn main() {
     if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
         std::env::set_var(
             "WEBVIEW2_USER_DATA_FOLDER",
-            home().join("config").join("WebView2"),
+            data_root().join("config").join("WebView2"),
         );
     }
     tauri::Builder::default()

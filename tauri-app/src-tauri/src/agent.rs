@@ -1,5 +1,5 @@
 //! Workspace-scoped, reviewable file edits. The AI response never supplies a root.
-use super::{atomic, err, home, path, Result};
+use super::{atomic, data_root, err, path, Result};
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -162,7 +162,7 @@ pub fn handle(a: &Value) -> Result<Value> {
         return Err("内容超限或不是文本".into());
     }
     if let Some(old) = current {
-        let dir = home().join("config/backups");
+        let dir = data_root().join("config/backups");
         fs::create_dir_all(&dir).map_err(err)?;
         let mut backup = tempfile::Builder::new()
             .prefix("agent-")
