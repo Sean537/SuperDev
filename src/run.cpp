@@ -14,11 +14,25 @@ void Window::build(int mode){
     if(mode!=1&&!saveAll())return;
     p.data["project/cstandard"]=settings.value("cstd","gnu17").toString();
     for(QString k:{"compiler","cppcompiler","linker"})p.data["project/"+k]=p.get(k)+" "+settings.value("flags/"+k).toString();
-    if(p.get("usecustommakefile")=="1"&&mode!=1&&QMessageBox::question(this,"Makefile","确认执行项目提供的 Makefile？")!=QMessageBox::Yes)return;
+    bool custom=p.get("usecustommakefile")=="1";
+    for(auto key:p.data.keys())if(key.endsWith("/overridebuildcmd")&&p.data[key]=="1")custom=true;
+    if(custom&&mode!=1&&QMessageBox::question(this,"Makefile","确认执行项目提供的自定义构建命令？")!=QMessageBox::Yes)return;
+    if(!project.file.isEmpty()&&mode!=1&&mode!=5&&p.data.value("versioninfo/autoincbuildnr")=="1"){
+        auto key=QString("versioninfo/build");
+        p.data[key]=QString::number(p.data.value(key).toInt()+1);
+        if(p.data.value("versioninfo/syncproduct")=="1"){
+            QStringList parts;
+            for(QString name:{"major","minor","release","build"})parts<<p.data.value("versioninfo/"+name,"0");
+            p.data["versioninfo/productversion"]=parts.join('.');
+        }
+        for(auto k:p.data.keys())if(k.startsWith("versioninfo/"))project.data[k]=p.data[k];
+        auto err=project.save();if(!err.isEmpty())return warn(err);
+    }
     QList<Step> steps;
     QString out;
     auto err=p.plan(compiler->currentData().toString(),standard->currentText(),steps,out,mode==3);
     if(!err.isEmpty())return warn(err);
+    if(out.isEmpty()){if(mode==1)return warn("当前项目仅检查语法或生成汇编");return start(p.root,steps);}
     if(mode==5){
         QList<Step> checks;
         for(auto step:steps)if(step.args.contains("-c")){
@@ -30,7 +44,8 @@ void Window::build(int mode){
     }
     if(mode==1)steps.clear();
     if(mode==4&&p.get("type","1")!="1")return warn("请使用控制台项目测试样例");
-    if(mode&&p.get("type").toInt()<2){
+    if(mode&&p.get("type").toInt()==3&&!p.get("hostapplication").isEmpty())out=p.path(p.get("hostapplication"));
+    if(mode&&(p.get("type").toInt()<2||(p.get("type").toInt()==3&&!p.get("hostapplication").isEmpty()))){
         auto args=QProcess::splitCommand(p.get("commandline"));
         if(mode==3){
             QStringList commands{"set pagination off","set confirm off","set print pretty on","file \""+out+"\""};

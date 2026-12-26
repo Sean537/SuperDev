@@ -64,7 +64,7 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
         if(i!=17&&i!=21)compileFlags<<switches[i];
         if(i>=16&&i<=21)linkFlags<<switches[i];
     }
-    if(choice(13)||choice(23))return "仅检查语法或输出汇编的项目不能直接链接运行";
+    bool partial=choice(13)||choice(23);
     if(choice(7)==1||choice(7)==2){
         QString width=choice(7)==1?"-m32":"-m64";
         compileFlags<<width;linkFlags<<width;
@@ -134,8 +134,20 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
         auto out=folder+"/"+base+"-"+QString::number(i)+".o";
         bool cxx=unit(i,"compilecpp",ext=="c"||ext=="s"?"0":"1")=="1";
         if(unit(i,"compile","1")=="1"){
-            if(unit(i,"overridebuildcmd")=="1") return "不支持自定义构建命令 "+src;
-            if(ext=="rc") steps.append({tool("windres"),dirs("resourceincludes","-I")+QStringList{"-i",src,"-O","coff","-o",out}});
+            if(unit(i,"overridebuildcmd")=="1"&&!unit(i,"buildcmd").isEmpty()){
+                auto makefile=folder+"/unit-"+QString::number(i)+".mk";
+                QSaveFile f(makefile);if(!f.open(QFile::WriteOnly))return f.errorString();
+                auto relative=[&](QString file){return QDir(root).relativeFilePath(file).replace(" ","\\ ");};
+                QString body="CXX = \""+compiler+"\"\nCC = \""+tool("gcc")+"\"\n";
+                body+=relative(out)+": "+relative(src)+"\n\t"+unit(i,"buildcmd").replace("<CRTAB>","\n\t")+"\n";
+                if(f.write(body.toUtf8())<0||!f.commit())return f.errorString();
+#ifdef Q_OS_WIN
+                steps.append({tool("mingw32-make"),{"-B","-f",makefile}});
+#else
+                steps.append({"make",{"-B","-f",makefile}});
+#endif
+            }
+            else if(ext=="rc") steps.append({tool("windres"),dirs("resourceincludes","-I")+QStringList{"-i",src,"-O","coff","-o",out}});
             else {
                 QStringList args{debug?"-O0":optimization,"-g"};
                 if(options.isEmpty())args<<"-Wall";
@@ -145,7 +157,9 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
                 if(!dialect.isEmpty()&&dialect.contains("++")==cxx)lang=dialect;
                 if(ext!="s") args<<"-x"<<(cxx?"c++":"c")<<"-std="+lang;
                 args+=dirs("includes","-I")+flags(cxx?"cppcompiler":"compiler");
-                args<<"-c"<<src<<"-o"<<out;
+                if(choice(13))args<<"-fsyntax-only"<<src;
+                else if(choice(23))args<<"-S"<<src<<"-o"<<out+".s";
+                else args<<"-c"<<src<<"-o"<<out;
                 steps.append({tool(cxx?"g++":"gcc"),args});
             }
         }
@@ -154,6 +168,7 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
             objects<<out;
         }
     }
+    if(partial){output.clear();return {};}
     auto icon=get("icon");
     if(!icon.isEmpty()||get("includeversioninfo")=="1"||get("supportxpthemes")=="1"){
         auto rc=folder+"/superdev-icon.rc",res=folder+"/superdev-icon.o";

@@ -101,24 +101,50 @@ void Window::projectOptions(){
     connect(browse,&QPushButton::clicked,&dlg,[&]{auto path=QFileDialog::getOpenFileName(&dlg,"ICO",p.root,"Icons (*.ico)");if(!path.isEmpty()){icon->addItem(QIcon(path),path,path);icon->setCurrentIndex(icon->count()-1);}});
     general->addRow(browse,icon);
     field(general,"C++","project/iscpp",true);field(general,trUI("命令行参数","Arguments"),"project/commandline");
-    auto table=new QTableWidget(p.units.size(),7);pages->addTab(table,trUI("项目文件","Units"));
-    table->setHorizontalHeaderLabels({"File","Folder","Compile","C++","Link","Priority","BuildCmd"});
-    QStringList keys{"filename","folder","compile","compilecpp","link","priority","buildcmd"};
+    auto table=new QTableWidget(p.units.size(),8);pages->addTab(table,trUI("项目文件","Units"));
+    table->setHorizontalHeaderLabels({"File","Folder","Compile","C++","Link","Priority","BuildCmd","Override"});
+    QStringList keys{"filename","folder","compile","compilecpp","link","priority","buildcmd","overridebuildcmd"};
     for(int i=0;i<p.units.size();i++)for(int j=0;j<keys.size();j++){
         auto k=QString("unit%1/").arg(i+1)+keys[j];
         auto item=new QTableWidgetItem;
-        if(j>=2&&j<=4)item->setCheckState(p.data.value(k,"1")=="1"?Qt::Checked:Qt::Unchecked);
+        if((j>=2&&j<=4)||j==7){
+            auto fallback=j==7||(j==3&&p.units[i].endsWith(".c"))?"0":"1";
+            item->setCheckState(p.data.value(k,fallback)=="1"?Qt::Checked:Qt::Unchecked);
+            item->setFlags(item->flags()&~Qt::ItemIsEditable);
+        }
         else item->setText(p.data.value(k,j==5?"1000":""));
         table->setItem(i,j,item);
     }
     table->resizeColumnsToContents();
+    auto compilerPage=page(trUI("编译器选项","Compiler options"));
+    auto options=p.get("compilersettings").leftJustified(25,'0');
+    auto choice=[&](int i,QString label,QStringList names){
+        auto pick=new QComboBox;pick->addItems(names);
+        auto c=options[i];auto value=c.isDigit()?c.digitValue():c.unicode()-'a'+2;
+        pick->setCurrentIndex(qBound(0,value,pick->count()-1));compilerPage->addRow(label,pick);
+        apply<<[&,i,pick]{auto n=pick->currentIndex();options[i]=QChar(n<2?'0'+n:'a'+n-2);};
+    };
+    choice(6,trUI("优化等级","Optimization"),{"Default","-O1","-O2","-O3","-Ofast","-Os","-Og"});
+    choice(7,trUI("目标架构","Architecture"),{"Default","32 bit","64 bit"});
+    choice(8,trUI("原版语言选项","Legacy dialect"),{"Default","c90","c99","c++98","c++11","gnu90","gnu99","gnu++98","gnu++11"});
+    auto cpus=QString("Default native i386 i486 i586 i686 pentium pentium-mmx pentiumpro pentium2 pentium3 pentium4 core2 corei7 corei7-avx k6 k6-2 k6-3 athlon athlon-tbird athlon-4 athlon-xp athlon-mp k8 k8-sse3 barcelona bdver1").split(' ');
+    choice(3,"-march",cpus);choice(4,"-mtune",cpus);
+    choice(5,trUI("指令集","Instruction set"),QString("Default mmx 3dnow sse sse2 sse3 ssse3 sse4 sse4a sse4.1 sse4.2 avx fma4 xop aes").split(' '));
+    const QMap<int,QString> switches{{0,"ANSI (-ansi)"},{1,"-fno-asm"},{2,"-traditional-cpp"},{9,"-w"},{10,"-Wall"},{11,"-Wextra"},{12,"-pedantic"},{13,"-fsyntax-only"},{14,"-Werror"},{15,"-Wfatal-errors"},{16,"-pg"},{17,"-lobjc"},{18,"-g3"},{19,"-nostdlib"},{20,"-mwindows"},{21,"-s"},{22,"-fverbose-asm"},{23,"-S"},{24,"-pipe"}};
+    for(auto i:switches.keys()){
+        auto box=new QCheckBox(switches[i]);box->setChecked(options[i]=='1');compilerPage->addRow(box);
+        apply<<[&,box,i]{options[i]=box->isChecked()?'1':'0';};
+    }
+    apply<<[&]{p.data["project/compilersettings"]=options;};
     auto flags=page(trUI("编译与链接","Build"));
-    for(QString k:{"Compiler","CppCompiler","Linker","CompilerSettings","Includes","Libs","ObjFiles","ResourceIncludes","MakeIncludes"})field(flags,k,"project/"+k.toLower());
+    for(QString k:{"Compiler","CppCompiler","Linker","Includes","Libs","ObjFiles","ResourceIncludes","MakeIncludes"})field(flags,k,"project/"+k.toLower());
     field(flags,"Use custom Makefile","project/usecustommakefile",true);field(flags,"Makefile","project/custommakefile");
     auto output=page(trUI("输出","Output"));
     for(QString k:{"ExeOutput","ObjectOutput","LogOutput","HostApplication","PrivateResource"})field(output,k,"project/"+k.toLower());
     field(output,"Override output","project/overrideoutput",true);field(output,"File name","project/overrideoutputname");
     auto version=page(trUI("版本信息","Version"));
+    field(version,"Auto-increment build","versioninfo/autoincbuildnr",true);
+    field(version,"Sync product version","versioninfo/syncproduct",true);
     field(version,"Include version info","project/includeversioninfo",true);field(version,"Support XP themes","project/supportxpthemes",true);
     for(QString k:{"Major","Minor","Release","Build","LanguageID","CharsetID","CompanyName","FileDescription","FileVersion","InternalName","LegalCopyright","LegalTrademarks","OriginalFilename","ProductName","ProductVersion"})field(version,k,"versioninfo/"+k.toLower());
     auto buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);layout->addWidget(buttons);
@@ -135,7 +161,7 @@ void Window::projectOptions(){
     p.data["project/icon"]=src.isEmpty()?QString():QDir(p.root).relativeFilePath(src);
     for(int i=0;i<p.units.size();i++)for(int j=0;j<keys.size();j++){
         auto item=table->item(i,j);auto key=QString("unit%1/").arg(i+1)+keys[j];
-        p.data[key]=j>=2&&j<=4?QString::number(item->checkState()==Qt::Checked):item->text();
+        p.data[key]=((j>=2&&j<=4)||j==7)?QString::number(item->checkState()==Qt::Checked):item->text();
         if(j==0&&item->text().isEmpty())return warn("文件名不能为空");
     }
     auto err=p.save();if(!err.isEmpty())return warn(err);open(p.file);
