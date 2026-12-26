@@ -1619,9 +1619,27 @@ function props() {
     supportxpthemes: '通用控件清单',
     custommakefile: 'Makefile 路径',
     usecustommakefile: '自定义 Makefile',
+    hostapplication: '宿主程序',
+    objfiles: '附加目标文件',
+    resourceincludes: '资源包含目录',
+    makeincludes: 'Makefile 包含文件',
+    privateresource: '私有资源文件',
+    major: '主版本号',
+    minor: '次版本号',
+    release: '发行号',
+    build: '构建号',
+    companyname: '公司名称',
+    filedescription: '文件描述',
+    fileversion: '文件版本',
+    productname: '产品名称',
+    productversion: '产品版本',
+    autoincbuildnr: '自动增加构建号',
+    syncproduct: '同步产品版本',
   }
   function control(k, key) {
     let val = proj.fields[key] ?? (['compile', 'link'].includes(k) ? '1' : '')
+    if (k === 'icon')
+      return `<div class="inputbox"><input data-prop="${key}" value="${esc(val)}" placeholder="选择 .ico 文件"><button type="button" id="pickIcon" title="从本机选择">${ic('FolderOpen')}</button><button type="button" id="gallery" title="Dev-C++ 图标库">${ic('LayoutGrid')}</button></div>`
     if (k === 'type')
       return `<select data-prop="${key}">${opt(['0', '1', '2', '3'], val, (x) => ['Windows GUI', '控制台', '静态库', '动态库'][x])}</select>`
     if (
@@ -1652,7 +1670,54 @@ function props() {
       .join('')}
  <details><summary>${ic('Files')}项目单元</summary><table><thead><tr><th>文件</th><th>分组</th><th>编译</th><th>C++</th><th>链接</th><th>优先级</th></tr></thead><tbody>${proj.units.map((path, i) => `<tr><td>${esc(base(path))}</td>${['folder', 'compile', 'compilecpp', 'link', 'priority'].map((k) => `<td>${control(k, 'unit' + (i + 1) + '/' + k)}</td>`).join('')}</tr>`).join('')}</tbody></table></details></div><div class="end"><button class="primary" id="saveprops">保存项目</button></div></div>`,
   )
+  const icon = $('[data-prop="project/icon"]', el)
+  const gallery = document.createElement('div')
+  gallery.className = 'iconShelf'
+  gallery.hidden = true
+  icon.closest('label').after(gallery)
+  let bundled = ''
+  icon.oninput = () => {
+    bundled = ''
+    gallery.hidden = true
+  }
+  $('#pickIcon').onclick = async (e) => {
+    e.preventDefault()
+    const chosen = await pick()
+    if (!chosen) return
+    if (ext(chosen) !== 'ico') return toast('请选择 ICO 图标', true)
+    icon.value = chosen
+    icon.oninput()
+  }
+  $('#gallery').onclick = async (e) => {
+    e.preventDefault()
+    gallery.hidden = !gallery.hidden
+    if (!gallery.childElementCount) {
+      const { icons } = await import('./gallery')
+      for (const [name, url] of icons) {
+        const b = document.createElement('button')
+        b.title = name
+        const image = new Image(28, 28)
+        image.src = url
+        image.alt = name
+        b.append(image)
+        b.onclick = () => {
+          bundled = name
+          icon.value = 'SuperDev-' + name
+          gallery.hidden = true
+        }
+        gallery.append(b)
+      }
+    }
+  }
   $('#saveprops').onclick = async () => {
+    if (bundled) {
+      let filename = 'SuperDev-' + bundled
+      const names = new Set((await api('list', { path: proj.root })).map((v) => v.name.toLowerCase()))
+      for (let n = 1; names.has(filename.toLowerCase()); n++) filename = 'SuperDev-' + n + '-' + bundled
+      await api('copy', { path: ctx.home + '/Icons/' + bundled, dest: proj.root + '/' + filename })
+      icon.value = filename
+      bundled = ''
+    }
     let edits = {}
     $$('[data-prop]', el).forEach((input) => {
       const v = input.type === 'checkbox' ? String(+input.checked) : input.value
@@ -2094,7 +2159,7 @@ async function assistant(d) {
   const result = await api('suggest', { source, task, endpoint: p.endpoint, model: p.model })
   if (!all().includes(d) || source !== d.text) return toast('文件已改变，已丢弃建议')
   const el = dialog(
-    '修改预览 · ' + esc(d.name),
+    '修改预览 · ' + d.name,
     'Sparkles',
     `<div class="pad"><div class="mini tall"></div><div class="end"><button id="reject">取消</button><button class="primary" id="accept">${ic('Check')}应用到编辑器</button></div></div>`,
   )

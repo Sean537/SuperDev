@@ -17,7 +17,8 @@ int main(int argc,char** argv){
             auto value=edits[key].toString();
             if(key.startsWith('+'))p.insertUnit(value);
             else if(key.startsWith('-'))p.removeUnit(p.units.indexOf(value));
-            else if(p.data.contains(key)||key.startsWith("project/")||key.startsWith("versioninfo/"))
+            else if(p.data.contains(key)||key.startsWith("project/")||key.startsWith("versioninfo/")||
+                    QRegularExpression("^unit[1-9][0-9]*/(folder|compile|compilecpp|link|priority)$").match(key).hasMatch())
                 p.data[key]=value.replace('\n',"_@@_").remove('\r');
         }
         error=p.save();

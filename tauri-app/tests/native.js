@@ -47,6 +47,15 @@ export async function smoke({
     await open(home + '/sum.dev')
     return active().name
   })
+  await run('gallery', async () => {
+    await dispatch('props')
+    $('#gallery').click()
+    await until(() => document.querySelectorAll('.iconShelf img').length === 28)
+    const images = [...document.querySelectorAll('.iconShelf img')]
+    await Promise.all(images.map((i) => i.decode().catch(() => {})))
+    $('[data-dismiss]').click()
+    return images.filter((i) => i.naturalWidth).length
+  })
   await run('clangd', async () => {
     const text = 'int multiply(int a,int b){return a*b;}\nint main(){return multiply(2,3);}'
     const options = {

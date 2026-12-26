@@ -1671,3 +1671,23 @@ iframe {
 .diff .removed {
   background: #ee45652b;
 }
+.iconShelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+  gap: 7px;
+  padding: 12px;
+  background: var(--hover);
+  border-radius: 12px;
+}
+.iconShelf button {
+  height: 48px;
+  background: var(--panel);
+  border: 1px solid var(--divider);
+}
+.iconShelf button:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.propBody .inputbox {
+  flex: 0 1 65%;
+}
