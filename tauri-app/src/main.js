@@ -1,4 +1,5 @@
 import './style.css'
+import {buildProject,detectWorkspace,solutionInfo,runKind,isCl,msvcArgs} from './workspace'
 import { configureAI, requestAI, complete } from './ai'
 import { profiles, terminalPlan } from './terminalProfile'
 import { version } from '../package.json'
@@ -31,7 +32,7 @@ function detect() {
   p.compilers = [
     ...new Set([
       ...(p.compilers || []),
-      ...ctx.tools.filter((t) => /^(g\+\+|clang\+\+)(\.exe)?$/i.test(base(t))),
+      ...ctx.tools.filter((t) => /^(g\+\+|clang\+\+|cl)(\.exe)?$/i.test(base(t))),
     ]),
   ]
   p.compiler ||= p.compilers[0] || ''
@@ -40,6 +41,8 @@ function detect() {
   p.git ||= find(/^git(\.exe)?$/i) || 'git'
   p.format ||= find(/^clang-format(\.exe)?$/i) || 'clang-format'
   p.cmake ||= find(/^cmake(\.exe)?$/i) || 'cmake'
+  p.msbuild ||= find(/^msbuild(\.exe)?$/i)||'MSBuild.exe'
+  p.make ||= find(/^(mingw32-make|make)(\.exe)?$/i)||(navigator.userAgent.includes('Windows')?'mingw32-make':'make')
   p.gdb ||= find(/^gdb(\.exe)?$/i) || 'gdb'
   p.clangd ||= find(/^clangd(\.exe)?$/i) || 'clangd'
 }
@@ -54,7 +57,7 @@ const opt = (list, selected, fn = (x) => x) =>
   list
     .map((x) => `<option value="${esc(x)}" ${selected === x ? 'selected' : ''}>${esc(fn(x))}</option>`)
     .join('')
-const toolName = (x) => (x ? base(dir(dir(x))) + ' · ' + base(x).replace(/\.exe$/i, '') : '选择编译器')
+const toolName = (x) => isCl(x)?'MSVC · '+(x.match(/MSVC[\\/]([\d.]+)/i)?.[1]||'cl.exe'): (x ? base(dir(dir(x))) + ' · ' + base(x).replace(/\.exe$/i, '') : '选择编译器')
 const pick = (kind = 'file', name = '', path = root) => api('pick', { kind, name, path })
 const read = (path) => api('read', { path })
 const exec = (tool, args, cwd = root, input = '', bin = dir(p.compiler)) =>
@@ -91,7 +94,7 @@ p.sideWidth ||= 265
 p.bottomHeight ||= 255
 theme()
 let root = '',
-  proj = null,
+  proj = null,workspace=null,
   side = 'explorer',
   current = 0,
   vertical = false,
@@ -378,7 +381,9 @@ function recent(path) {
 }
 function footer() {
   const d = active()
-  $('#projectName').textContent = proj?.name || base(root) || '未打开文件夹'
+  const kind=runKind(workspace,d?.special?null:d)
+  $('.mainRun span').textContent=({python:'运行',js:'运行',web:'启动本地服务器',markdown:'预览'})[kind]||'编译运行'
+  $('#projectName').textContent = proj?.name || workspace?.file || base(root) || '未打开文件夹'
   $('#position').textContent = d?.line ? `行 ${d.line}，列 ${d.col}` : ''
   $('#encoding').textContent =
     d && !d.special ? (d.encoding || 'UTF-8') + '  ' + (d.crlf ? 'CRLF' : 'LF') : ''
@@ -496,11 +501,44 @@ async function add(doc, i = current) {
   if (side === 'explorer') renderSide(side)
   return d
 }
-async function open(path, i = current) {
+function choice(title,items){
+ if(items.length<2)return items[0]
+ return new Promise(resolve=>{
+  const el=dialog(title,'Layers',`<div class="pad">${items.map((name,i)=>`<button class="treeRow" data-option="${i}" title="${esc(name)}">${fileIcon(name)}<span>${esc(name)}</span></button>`).join('')}</div>`)
+  const done=x=>{dismiss();resolve(x)}
+  $('[data-dismiss]',el).onclick=()=>done(null)
+  $$('[data-option]',el).forEach(b=>b.onclick=()=>done(items[+b.dataset.option]))
+ })
+}
+async function openFolder(path,selected=''){
+ const list=await api('list',{path})
+ const ws=detectWorkspace(list,selected)
+ const alternatives=ws.projects.filter(f=>ext(f)===ext(ws.file)&&['sln','dev'].includes(ext(f)))
+ if(!selected&&alternatives.length>1){
+  const file=await choice('选择项目',alternatives)
+  if(!file)return
+  return openFolder(path,file)
+ }
+ if(ws.kind==='dev')$('aside').hidden=false
+ if(ws.kind==='dev')return open(path+'/'+ws.file)
+ if(ws.kind==='sln'){
+  const sln=solutionInfo((await read(path+'/'+ws.file)).text)
+  ws.solution=sln;ws.config=sln.configs.find(c=>/^Debug\|x64$/i.test(c))||sln.configs[0]||'Debug|x64'
+ }
+ root=path;workspace=ws;proj=null;opened.clear()
+ $('aside').hidden=false
+ const initial=({python:ws.python||ws.requirements,web:ws.html,cmake:ws.source||ws.file,make:ws.source||ws.file,sln:ws.file})[ws.kind]||ws.source||ws.python||ws.html
+ if(initial)await open(path+'/'+initial,current,true)
+ else if(active()?.path&&!active().path.startsWith(root+'/'))await dispatch('welcome')
+ footer();await renderSide('explorer')
+}
+async function open(path, i = current, raw=false) {
   if (!path) return
+  if(!raw&&ext(path)==='sln')return openFolder(dir(path),base(path))
   if (ext(path) === 'dev') {
     let data = await api('project', { args: ['open', path, p.migrate ? 'migrate' : '', '', '', p.codec] })
     proj = data
+    workspace=detectWorkspace(await api('list',{path:data.root}),base(path))
     root = data.root
     opened.clear()
     recent(path)
@@ -852,7 +890,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
         )}</div><div class="mini tall"></div><div class="end"><button id="resetSource">${ic('RotateCw')}恢复此语言的默认源</button></div>`
   if (page === 'compiler')
     fields.innerHTML =
-      field('compiler', 'C++ 编译器', '选择 g++ 或 clang++。', 'path') +
+      field('compiler', 'C++ 编译器', '选择 g++、clang++ 或 MSVC cl.exe。', 'path') +
       field('std', 'C++ 标准', 'GCC 和 Clang 的 -std 参数。', 'select', standards) +
       field('cstd', 'C 标准', '独立于 C++ 的语言设置。', 'select', [
         'gnu99',
@@ -911,7 +949,7 @@ async function settings(page = 'look', lang = p.defaultLang) {
         'check',
       )
   if (page === 'compiler')
-    fields.innerHTML +=
+    fields.innerHTML +=field('msbuild','MSBuild','用于 Visual Studio 解决方案。','path')+field('make','Make','用于 Makefile 或 Makefile.win。','path')+
       field(
         'semantic',
         'clangd 语义分析',
@@ -1147,7 +1185,16 @@ async function renderSide(which = side) {
       if(path)popup(['move','rename','deleteFile','copyPath','reveal'],e.clientX,e.clientY,{path})
       else if(root)popup(['new','mkdir','copyPath','reveal'],e.clientX,e.clientY,{folder:root,path:root})
     }
-    if (root) await listFolder($('#folderTree', body), root)
+    if (root){
+      if(workspace?.file){
+       const project=document.createElement('div');project.className='workspaceInfo'
+       project.innerHTML=`<select title="当前构建项目">${opt(workspace.projects,workspace.file)}</select>${workspace.solution?`<select title="解决方案配置">${opt(workspace.solution.configs,workspace.config)}</select>${workspace.solution.projects.map(x=>fileRow(root+'/'+x.file,0,x.title)).join('')}`:''}${workspace.requirements?btn('dependencies',true,'soft'):''}`
+       $('select',project).onchange=e=>openFolder(root,e.target.value)
+       if(workspace.solution)$$('select',project)[1].onchange=e=>{workspace.config=e.target.value;workspace.target=null}
+       clickableFiles(project);body.prepend(project)
+      }
+      await listFolder($('#folderTree', body), root)
+    }
   } else if (side === 'git') await gitPanel(body)
   else if (side === 'outline' || side === 'search') {
     body.innerHTML = `<input id="query" placeholder="${side === 'outline' ? '筛选符号' : '输入关键词，回车搜索'}"><div id="hits"></div>`
@@ -1960,6 +2007,7 @@ if (native) {
     let t = terms[q.id]
     if (!t || q.generation !== t.generation) return
     t.running = false
+    if(q.id==='run')$('#serverLink')?.remove()
     t.term.writeln(`\r\n\x1b[${q.code ? '31' : '90'}m进程已结束 · 退出码 ${q.code}\x1b[0m`)
   })
 }
@@ -2018,6 +2066,7 @@ async function showPanel(id){
  }
 }
 async function launch(id, tool, args, cwd, debug = false) {
+  if(id==='run')$('#serverLink')?.remove()
   const t = terms[id]
   t.generation = ++generation
   t.running = true
@@ -2073,11 +2122,13 @@ async function saveAll() {
 async function cmake(configure) {
   if (busy) return toast('正在构建')
   if (!root) return toast('请先打开含 CMakeLists.txt 的工程目录')
-  const dest = root + '/.superdev/cmake'
+  const cl=isCl(p.compiler)?p.compiler:''
+  const dest = root + '/.superdev/'+(cl?'cmake-msvc':'cmake')
   const args = configure ? ['-S', root, '-B', dest] : ['--build', dest, '--parallel']
   if (configure && p.compiler) {
     if (navigator.userAgent.includes('Windows') && /g\+\+\.exe$/i.test(p.compiler))
       args.push('-G', 'MinGW Makefiles')
+    if(cl)args.push('-G','NMake Makefiles')
     args.push('-DCMAKE_CXX_COMPILER=' + p.compiler)
   }
   if (!(await ask('信任并执行 CMake 工程？', null, root + '\n构建脚本可以执行本机命令。输出目录为 ' + dest)))
@@ -2087,26 +2138,67 @@ async function cmake(configure) {
   try {
     const heading = '❯ cmake ' + args.join(' ') + '\n'
     log(heading)
-    let r = await exec(p.cmake, args, root)
+    let r = await api('exec',{tool:p.cmake,args,cwd:root,msvc:cl,bin:dir(p.compiler)})
     log(heading + r.out + r.error + (r.code ? '\n构建命令失败' : '\n✓ 完成'))
     diagnostics(r.out + r.error)
   } finally {
     busy = false
   }
 }
+async function projectPython(force=false){
+ if(!workspace?.requirements)return p.python
+ const env=root+'/.superdev/venv',python=env+(navigator.userAgent.includes('Windows')?'/Scripts/python.exe':'/bin/python')
+ const ready=await api('exists',{path:python})
+ if(!force&&workspace.pythonTool)return workspace.pythonTool
+ const answer=await ask('Python 项目依赖',null,'发现 '+workspace.requirements+'。将通过 pip 在 .superdev/venv 内安装依赖，安装包可能执行代码。请仅安装受信任的项目。',[['install','安装依赖'],['skip',ready?'使用已有环境':'仅运行'],['cancel','取消']])
+ if(!answer)return
+ if(answer==='skip')return workspace.pythonTool=ready?python:p.python
+ const steps=ready?[]:[[p.python,['-m','venv',env]]]
+ steps.push([python,['-m','pip','install','-r',workspace.requirements]])
+ let output=''
+ for(const [tool,args] of steps){
+  output+='❯ '+base(tool)+' '+args.join(' ')+'\n';log(output)
+  const r=await exec(tool,args,root)
+  output+=r.out+r.error;log(output)
+  if(r.code)throw Error('依赖安装失败，请查看输出')
+ }
+ return workspace.pythonTool=python
+}
+async function serve(d){
+ if(d&&(!d.path||d.dirty)&&!await save(d))return
+ const cwd=workspace?.kind==='web'&&(!d||d.path?.startsWith(root+'/'))?root:dir(d?.path)
+ const page=d&&/\.html?$/i.test(d.name)?d.path.slice(cwd.length+1):workspace?.html
+ if(!page)return toast('请先打开 HTML 文件')
+ for(const f of all())if(f.dirty&&f.path?.startsWith(cwd+'/')&&!await save(f))return
+ if(terms.run?.running)await pty('run','stop')
+ const port=String(await api('port'))
+ const url='http://127.0.0.1:'+port+'/'+page.split('/').map(encodeURIComponent).join('/')
+ await showPanel('run')
+ await launch('run',p.python,['-I','-u','-m','http.server',port,'--bind','127.0.0.1'],cwd)
+ terms.run.term.writeln('\r\n\x1b[96m'+url+'\x1b[0m')
+ const link=document.createElement('button');link.id='serverLink';link.textContent='打开网页 ↗';link.title=url
+ link.onclick=()=>api('localWeb',{url})
+ $('#clear').before(link)
+}
 async function build(mode) {
   if (busy) return toast('正在构建')
   let d = active()
-  if (d?.special || !d) d = all().find((x) => !x.special)
-  if (!d && !proj) return toast('请先打开代码文件')
-  if (d && ['md','markdown','html', 'htm'].includes(ext(d.name))) return preview(d)
-  const suffix = ext(d?.name),
-    script = suffix === 'py' || suffix === 'js'
-  if (proj && !script) {
-    for (const file of all()) if (file.dirty && proj.units.includes(file.path) && !(await save(file))) return
-  } else if (d && (d.dirty || !d.path) && !(await save(d))) return
-  const cwd = script ? dir(d.path) : proj?.root || dir(d.path)
-  if (!script && !p.compiler) return setup(1)
+  if (d?.special || !d) d = all().find((x) => !x.special&&(!workspace?.file||x.path?.startsWith(root+'/')))
+  if(!d&&!proj&&!workspace?.file)return toast('请先打开代码文件')
+  const kind=runKind(workspace,d)
+  if(kind==='markdown')return preview(d)
+  if(kind==='web')return serve(d)
+  if(kind==='python'&&ext(d?.name)!=='py'){
+    if(!workspace?.python)return projectPython(true)
+    await open(root+'/'+workspace.python);d=active()
+  }
+  const suffix=ext(d?.name),script=kind==='python'||kind==='js'
+  const projectBuild=['cmake','make','sln'].includes(kind)
+  if(projectBuild||proj&&!script){
+    for(const file of all())if(file.dirty&&(proj?.units.includes(file.path)||projectBuild&&file.path?.startsWith(root+'/'))&&!await save(file))return
+  }else if(d&&(d.dirty||!d.path)&&!await save(d))return
+  const cwd=projectBuild?root:script?dir(d.path):proj?.root||dir(d.path)
+  if(!script&&!projectBuild&&!p.compiler)return setup(1)
   if (terms.run?.running) await pty('run', 'stop')
   busy = true
   aborted = false
@@ -2116,14 +2208,30 @@ async function build(mode) {
     let tool,
       args = [],
       messages = ''
-    if (script) {
-      tool = suffix === 'py' ? p.python : p.node
+    if(projectBuild){
+      tool=await buildProject({ws:workspace,root,mode,p,api,exec,ask,log,diagnostics,read,pick,choice,aborted:()=>aborted})
+      if(!tool||aborted)return
+    }else if (script) {
+      tool = suffix === 'py' ? (d.path.startsWith(root+'/')?await projectPython():p.python) : p.node
+      if(!tool)return
       args = suffix === 'py' ? ['-u', d.path] : [d.path]
       if (mode === 'build') {
         args = suffix === 'py' ? ['-m', 'py_compile', d.path] : ['--check', d.path]
         let r = await exec(tool, args, cwd)
         log(r.out + r.error + (r.code ? '' : '语法检查通过'))
         return
+      }
+    } else if(isCl(p.compiler)){
+      if(proj)throw Error('Dev-C++ 项目需要 GCC 或 Clang。MSVC 支持独立源文件、CMake 和解决方案。')
+      if(mode==='debug')throw Error('MSVC 调试请使用 Visual Studio')
+      tool=d.path.replace(/\.[^.]+$/,'')+'.exe'
+      if(!/\.(cpp|cc|cxx|c)$/i.test(d.path))throw Error('请选择 C/C++ 源文件')
+      if(mode!=='run'){
+        log('正在使用 MSVC 编译…')
+        const result=await api('exec',{tool:p.compiler,args:msvcArgs(d.path,tool,p),msvc:p.compiler,cwd})
+        log(result.out+result.error)
+        if(result.code)throw Error('MSVC 编译失败，请检查 C++ 工具集与 Windows SDK')
+        if(mode==='build'||aborted)return
       }
     } else {
       const target = proj?.file || d.path
@@ -2364,14 +2472,8 @@ async function dispatch(id, info = {}) {
     case 'open':
       return open(info.path || (await pick()))
     case 'folder': {
-      let path = await pick('folder')
-      if (path) {
-        root = path
-        proj = null
-        opened.clear()
-        footer()
-        renderSide('explorer')
-      }
+      const path=info.path||await pick('folder')
+      if(path)return openFolder(path)
       break
     }
     case 'save':
@@ -2459,6 +2561,7 @@ async function dispatch(id, info = {}) {
       aborted = true
       if (native) await pty(shells.has(currentPanel) ? currentPanel : 'run', 'stop')
       break
+    case 'dependencies':return projectPython(true)
     case 'project':
       return newProject()
     case 'props':
@@ -2472,7 +2575,7 @@ async function dispatch(id, info = {}) {
     case 'remove':
       return updateProject({ '-file': path })
     case 'unload':
-      proj = null
+      proj = null;workspace=null
       renderSide('explorer')
       footer()
       break
@@ -2608,7 +2711,7 @@ if (native) {
 }
 await display(0)
 renderSide('explorer')
-for (let path of ctx.args) await open(path.replaceAll('\\', '/'))
+for(let path of ctx.args){path=path.replaceAll('\\','/');if(await api('isDir',{path}))await openFolder(path);else await open(path)}
 if (import.meta.env.MODE === 'integration' && native && ctx.home.endsWith('/StudioTest')) {
   const { smoke } = await import('../tests/native')
   await smoke({ api, ctx, p, open, build, terms, sendTerm, renderSide, luogu, dispatch, active, $ })

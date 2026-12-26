@@ -42,7 +42,7 @@ export async function smoke({
       .trim()
   }
   await run('project', async () => {
-    await open(home + '/sum.dev')
+    await dispatch('folder',{path:home})
     return active().name
   })
   await run('gallery', async () => {
@@ -127,10 +127,22 @@ export async function smoke({
     }
     return [await answer('configure'), await answer('cmakeBuild')]
   })
+  await run('msvc', async ()=>{
+   const cl=p.compilers.find(t=>/\/cl\.exe$/i.test(t))
+   if(!cl)return 'not installed'
+   const result=await api('exec',{tool:cl,args:['/nologo','/c','agent-demo.cpp','/Foagent.obj'],cwd:home,msvc:cl})
+   return result.code?result:await api('exists',{path:home+'/agent.obj'})
+  })
   await run('preview', async () => {
     await open(home + '/web.html')
     await dispatch('preview')
-    return $('iframe').srcdoc
+    let html=$('iframe').srcdoc
+    await open(home+'/web.html')
+    await build('go')
+    await until(()=>termText().includes('Serving HTTP'))
+    const result=await api('exec',{tool:'curl.exe',args:['--silent',$('#serverLink').title],cwd:home})
+    await dispatch('stop')
+    return [html,result.out]
   })
   await run('luogu', async () => {
     await luogu()

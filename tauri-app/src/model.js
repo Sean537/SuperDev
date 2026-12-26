@@ -206,6 +206,7 @@ export const actions = {
   agent: ['Files', '文件 Agent', 'Ctrl+Alt+A'],
   aiSettings: ['Settings2', 'AI 助手设置'],
   assistant: ['Sparkles', 'AI 代码修改'],
+  dependencies:['PackageOpen','安装 Python 依赖'],
   configure: ['Settings2', '配置 CMake 工程'],
   cmakeBuild: ['Boxes', '构建 CMake 工程'],
   external: ['ExternalLink', '在独立终端中编译运行'],

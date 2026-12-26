@@ -3,6 +3,8 @@ mod agent;
 mod assistant;
 mod help;
 mod language;
+#[cfg(windows)]
+mod visual_studio;
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -67,6 +69,11 @@ fn detect(dir: &Path, out: &mut Vec<String>) {
         "gdb",
         "node",
         "clang-format",
+        "cl",
+        "MSBuild",
+        "mingw32-make",
+        "make",
+        "docker",
     ] {
         let p = dir.join(format!("{}{}", name, std::env::consts::EXE_SUFFIX));
         let s = path(&p);
@@ -104,6 +111,8 @@ fn scan() -> Vec<String> {
     ] {
         detect(Path::new(dir), &mut out);
     }
+    #[cfg(windows)]
+    visual_studio::scan(&mut out);
     out
 }
 fn atomic(p: &Path, data: &[u8]) -> Result<()> {
@@ -257,7 +266,7 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
                 .and_then(|b| serde_json::from_slice(&b).ok())
                 .unwrap_or(json!({}));
             Ok(
-                json!({"endpoint":assistant::endpoint(),"model":assistant::model(),"home":path(&home()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).is_file()).collect::<Vec<_>>()}),
+                json!({"endpoint":assistant::endpoint(),"model":assistant::model(),"home":path(&home()),"prefs":prefs,"tools":scan(),"args":std::env::args().skip(1).filter(|f|Path::new(f).exists()).collect::<Vec<_>>()}),
             )
         }
         "helpLink" => help::open(s("key")),
@@ -277,22 +286,35 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
             cmd.spawn().map_err(err)?;
             Ok(Value::Null)
         }
-        "fonts"=>{
-          #[cfg(windows)]
+        "fonts" => {
+            #[cfg(windows)]
           let output=program("powershell.exe").args(["-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Add-Type -AssemblyName System.Drawing; (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object {$_.Name}"]).output().map_err(err)?;
-          #[cfg(not(windows))]
-          let output=program("fc-list").args(["--format=%{family[0]}\\n"]).output().map_err(err)?;
-          if !output.status.success(){return Err("无法枚举系统字体".into())}
-          Ok(json!(String::from_utf8_lossy(&output.stdout).lines().filter(|v|!v.is_empty()).collect::<std::collections::BTreeSet<_>>()))
+            #[cfg(not(windows))]
+            let output = program("fc-list")
+                .args(["--format=%{family[0]}\\n"])
+                .output()
+                .map_err(err)?;
+            if !output.status.success() {
+                return Err("无法枚举系统字体".into());
+            }
+            Ok(json!(String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .filter(|v| !v.is_empty())
+                .collect::<std::collections::BTreeSet<_>>()))
         }
-        "exportPrefs"=>{
-          if !s("path").to_lowercase().ends_with(".zip"){return Err("请选择 ZIP 文件".into())}
-          let bytes:Vec<u8>=serde_json::from_value(a["bytes"].clone()).map_err(err)?;
-          atomic(p,&bytes)?;Ok(Value::Null)
+        "exportPrefs" => {
+            if !s("path").to_lowercase().ends_with(".zip") {
+                return Err("请选择 ZIP 文件".into());
+            }
+            let bytes: Vec<u8> = serde_json::from_value(a["bytes"].clone()).map_err(err)?;
+            atomic(p, &bytes)?;
+            Ok(Value::Null)
         }
-        "importPrefs"=>{
-          if fs::metadata(p).map_err(err)?.len()>8_000_000{return Err("设置压缩包超过 8 MB".into())}
-          Ok(json!(fs::read(p).map_err(err)?))
+        "importPrefs" => {
+            if fs::metadata(p).map_err(err)?.len() > 8_000_000 {
+                return Err("设置压缩包超过 8 MB".into());
+            }
+            Ok(json!(fs::read(p).map_err(err)?))
         }
         "prefs" => {
             atomic(&config(), &serde_json::to_vec_pretty(&a).map_err(err)?)?;
@@ -393,6 +415,28 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
             fs::rename(p, s("dest")).map_err(err)?;
             Ok(Value::Null)
         }
+        "port" => Ok(json!(std::net::TcpListener::bind("127.0.0.1:0")
+            .map_err(err)?
+            .local_addr()
+            .map_err(err)?
+            .port())),
+        "exists" => Ok(json!(p.is_file())),
+        "isDir" => Ok(json!(p.is_dir())),
+        "cmakeAlias" => {
+            let source = p.join("CMakeList.txt");
+            let dest = p.join("CMakeLists.txt");
+            if !source.is_file() {
+                return Err("找不到 CMakeList.txt".into());
+            }
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(dest)
+                .map_err(err)?;
+            file.write_all(b"cmake_minimum_required(VERSION 3.16)\nproject(SuperDev LANGUAGES NONE)\ninclude(\"${CMAKE_CURRENT_LIST_DIR}/CMakeList.txt\")\n")
+                .map_err(err)?;
+            Ok(Value::Null)
+        }
         "exec" | "project" => {
             let mut cmd = if op == "project" {
                 program(&path(
@@ -407,6 +451,10 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
                 cmd.current_dir(s("cwd"));
             }
             cmd.env("PATH", with_bin(s("bin"))).args(args);
+            #[cfg(windows)]
+            if !s("msvc").is_empty() {
+                visual_studio::configure(&mut cmd, s("msvc"))?;
+            }
             let result = output(&mut cmd, s("input"))?;
             if op == "exec" {
                 return Ok(result);
@@ -435,6 +483,29 @@ fn handle(app: tauri::AppHandle, op: String, a: Value) -> Result<Value> {
                 .ok_or("没有找到公开题面")?;
             let raw: Value = serde_json::from_str(block).map_err(err)?;
             Ok(raw["data"]["problem"].clone())
+        }
+        "localWeb" => {
+            let url = tauri::Url::parse(s("url")).map_err(err)?;
+            if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || url.port().is_none()
+            {
+                return Err("仅支持本机预览".into());
+            }
+            if let Some(w) = app.get_webview_window("preview") {
+                w.navigate(url).map_err(err)?;
+                w.set_focus().map_err(err)?;
+            } else {
+                let w = tauri::WebviewWindowBuilder::new(
+                    &app,
+                    "preview",
+                    tauri::WebviewUrl::External(url),
+                )
+                .title("本地网页 · Super Dev")
+                .inner_size(1100., 780.)
+                .build()
+                .map_err(err)?;
+                configure_webview(&w).map_err(err)?;
+            }
+            Ok(Value::Null)
         }
         "website" => {
             if !s("url").starts_with("https://www.luogu.com.cn/") {
