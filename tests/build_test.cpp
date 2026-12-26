@@ -28,6 +28,14 @@ int main(int argc,char**argv){
         CHECK(QProcess::execute(s.tool,s.args)==0)
     }
     CHECK(QProcess::execute(out,{})==0)
+#ifdef Q_OS_WIN
+    p.data["project/includeversioninfo"]="1";p.data["project/supportxpthemes"]="1";
+    p.data["versioninfo/companyname"]="测试";
+    p.data["project/icon"]=QFileInfo(app.arguments().at(1)).absoluteDir().absoluteFilePath("../../../Icons/Windows.ico");
+    CHECK(p.plan(QStandardPaths::findExecutable("g++"),"gnu++20",steps,out).isEmpty())
+    CHECK(QProcess::execute(steps.at(3).tool,steps.at(3).args)==0)
+    CHECK(QProcess::execute(steps.last().tool,steps.last().args)==0)
+#endif
     p.data["project/compilersettings"]="0000003040111000000000001";
     CHECK(p.plan("g++","gnu++20",steps,out).isEmpty())
     CHECK(steps.first().args.contains("-O3")&&steps.first().args.contains("-std=c++11"))

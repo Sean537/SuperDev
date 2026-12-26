@@ -119,11 +119,11 @@ void Window::smoke(){
             qApp->exit(mirror->document()==editor()->document()&&!symbolIndex.isEmpty()?0:4);return;
         }
         if(test=="debug"){
-            toggleBreakpoint(editor(),6);
+            toggleBreakpoint(editor(),7);
             auto poll=new QTimer(this);poll->start(350);
             connect(poll,&QTimer::timeout,this,[this,poll]{
                 QFile f(home+"/debug.log");if(f.open(QFile::WriteOnly))f.write(log->toPlainText().toUtf8());
-                if(editor()->stopped==6){
+                if(editor()->stopped==7){
                     poll->stop();grab().save(home+"/debug.png");job.write("quit\n");
                     QTimer::singleShot(500,this,[]{qApp->exit(0);});
                 }

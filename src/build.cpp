@@ -155,11 +155,43 @@ QString Project::plan(QString compiler,QString standard,QList<Step>& steps,QStri
         }
     }
     auto icon=get("icon");
-    if(!icon.isEmpty()&&QFile::exists(path(icon))){
+    if(!icon.isEmpty()||get("includeversioninfo")=="1"||get("supportxpthemes")=="1"){
         auto rc=folder+"/superdev-icon.rc",res=folder+"/superdev-icon.o";
         QSaveFile resource(rc);
         if(!resource.open(QFile::WriteOnly))return resource.errorString();
-        resource.write(("1 ICON \""+path(icon)+"\"\n").toUtf8());
+        QString text;
+        if(!icon.isEmpty()){
+            if(!QFile::exists(path(icon)))return "项目图标不存在 "+icon;
+            text+="A ICON \""+path(icon)+"\"\n";
+        }
+        if(get("supportxpthemes")=="1"){
+            auto manifest=folder+"/superdev.manifest";
+            QSaveFile xml(manifest);
+            if(!xml.open(QFile::WriteOnly))return xml.errorString();
+            xml.write(R"xml(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+ <assemblyIdentity type="win32" name="SuperDev.Application" version="1.0.0.0" processorArchitecture="*"/>
+ <dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" publicKeyToken="6595b64144ccf1df" language="*" processorArchitecture="*"/></dependentAssembly></dependency>
+</assembly>)xml");
+            if(!xml.commit())return xml.errorString();
+            text+="1 24 \""+manifest+"\"\n";
+        }
+        if(get("includeversioninfo")=="1"){
+            auto ver=[&](QString k,QString def=""){return data.value("versioninfo/"+k.toLower(),def);};
+            QStringList nums;
+            for(QString k:{"major","minor","release","build"})nums<<QString::number(ver(k).toUShort());
+            auto version=nums.join(',');
+            auto lang=ver("languageid","1033").toUShort(),cp=ver("charsetid","1252").toUShort();
+            QString block=QString("%1%2").arg(lang,4,16,QChar('0')).arg(cp,4,16,QChar('0'));
+            text+="1 VERSIONINFO\nFILEVERSION "+version+"\nPRODUCTVERSION "+version+"\nFILETYPE "+QString::number(type==3?2:type==2?7:1);
+            text+="\n{\n BLOCK \"StringFileInfo\" {\n BLOCK \""+block+"\" {\n";
+            for(QString k:{"CompanyName","FileVersion","FileDescription","InternalName","LegalCopyright","LegalTrademarks","OriginalFilename","ProductName","ProductVersion"}){
+                auto value=ver(k).replace("\\","\\\\").replace("\"","\"\"");
+                text+=" VALUE \""+k+"\", \""+value+"\\0\"\n";
+            }
+            text+="}}\n BLOCK \"VarFileInfo\" { VALUE \"Translation\", "+QString::number(lang)+", "+QString::number(cp)+" }\n}\n";
+        }
+        if(resource.write(text.toUtf8())<0)return resource.errorString();
         if(!resource.commit())return resource.errorString();
         steps.append({tool("windres"),{"--codepage=65001","-i",rc,"-O","coff","-o",res}});
         objects<<res;
