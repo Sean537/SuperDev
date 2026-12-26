@@ -24,9 +24,12 @@ QIcon Window::glyph(QString key,QString color)const{
 }
 void Window::updateMirror(){
     if(!mirror||!editor())return;
-    mirror->setDocument(editor()->document());mirror->setFont(editor()->font());mirror->setTabStopDistance(editor()->tabStopDistance());
+    auto source=pinned?pinned.data():editor();
+    mirror->setDocument(source->document());mirror->setFont(source->font());mirror->setTabStopDistance(source->tabStopDistance());
+    mirror->setToolTip(source->file);
 }
 void Window::splitEditor(){
+    pinned.clear();
     if(mirror){mirror->setVisible(mirror->isHidden());updateMirror();return;}
     mirror=new QPlainTextEdit;mirror->setLineWrapMode(QPlainTextEdit::NoWrap);
     split->addWidget(mirror);updateMirror();split->setSizes({500,500});

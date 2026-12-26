@@ -53,6 +53,10 @@ void Window::add(QString path,QString text){
 }
 void Window::open(QString path){
     QFileInfo info(path);path=info.absoluteFilePath();
+    if(info.isFile()){
+        auto recent=settings.value("recent").toStringList();recent.removeAll(path);recent.prepend(path);
+        settings.setValue("recent",recent.mid(0,18));
+    }
     if(info.suffix().toLower()=="dev"){
         Project p;auto codec=settings.value("codec","GB18030").toString();auto err=p.parse(path,codec);if(!err.isEmpty())return warn(err);
         if(settings.value("migrate",true).toBool()){
@@ -110,6 +114,7 @@ bool Window::discard(Editor *e){
 }
 void Window::closeTab(int i){
     auto e=editor(i);if(!e||!discard(e))return;
+    if(pinned==e)pinned.clear();
     language.close(e->file);tabs->removeTab(i);e->deleteLater();
     if(!tabs->count())add({},defaultText());
     refresh();

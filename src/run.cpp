@@ -103,6 +103,29 @@ void Window::smoke(){
     auto test=qEnvironmentVariable("SUPERDEV_VERIFY");
     if(!test.isEmpty()){
         QTimer::singleShot(35000,this,[]{qApp->exit(9);});
+        if(test=="language"){
+            auto e=editor();
+            e->setPlainText("struct Demo { int member; };\nint add(int a, int b) { return a+b; }\nint main(){ Demo value; value.; return add(1,2); }\n");
+            auto poll=new QTimer(this);poll->start(600);
+            connect(poll,&QTimer::timeout,this,[this,e,poll]{
+                if(!language.sync(e))return;
+                poll->stop();
+                QTimer::singleShot(1400,this,[this,e]{
+                    e->jump(3,31);
+                    language.request(e,"completion",[this,e](QJsonValue result){
+                        auto bytes=QJsonDocument(result.toObject()).toJson();
+                        QFile f(home+"/language.log");if(f.open(QFile::WriteOnly))f.write(bytes);
+                        if(!bytes.contains("member"))return qApp->exit(4);
+                        e->jump(3,41);
+                        language.request(e,"definition",[](QJsonValue v){
+                            auto target=v.toArray().at(0).toObject();
+                            qApp->exit(target["range"].toObject()["start"].toObject()["line"].toInt()==1?0:5);
+                        });
+                    });
+                });
+            });
+            return;
+        }
         if(test=="gui"){
             auto capture=[&](QString name){
                 QTimer::singleShot(350,this,[this,name]{

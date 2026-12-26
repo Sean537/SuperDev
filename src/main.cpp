@@ -151,6 +151,7 @@ Window::Window(){
     problems->header()->setSectionResizeMode(0,QHeaderView::Stretch);
     bottom->addTab(problems,trUI("问题","Problems"));
     setupWorkspace(view,run);
+    extras(file,edit,view);
     bar->addSeparator();bar->addAction(glyph("split"),trUI("分栏","Split"),this,&Window::splitEditor);
     tools();
     add({},defaultText());

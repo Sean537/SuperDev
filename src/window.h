@@ -18,6 +18,10 @@ class Window : public QMainWindow {
     QTreeWidget *outline=new QTreeWidget,*history=new QTreeWidget,*debugTree=new QTreeWidget;
     QLineEdit *projectSearch=new QLineEdit;
     QPlainTextEdit *mirror=nullptr;
+    QPointer<Editor> pinned;
+    void extras(QMenu*,QMenu*,QMenu*);
+    void dragEnterEvent(QDragEnterEvent*) override;
+    void dropEvent(QDropEvent*) override;
     QWidget *browserPanel=nullptr;
     QTimer autoSave;
     bool english=settings.value("lang","简体中文").toString()=="English";

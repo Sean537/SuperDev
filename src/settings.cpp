@@ -96,6 +96,8 @@ void Window::settingsPage(int index){
     line(trUI("C 编译参数","C flags"),"flags/compiler");
     line(trUI("C++ 编译参数","C++ flags"),"flags/cppcompiler");
     line(trUI("链接参数","Link flags"),"flags/linker");
+    line(trUI("格式化工具","Formatter"),"format");
+    combo(trUI("代码风格","Code style"),"style",{"LLVM","Google","Chromium","Mozilla","WebKit","Microsoft","GNU","file"},"LLVM");
     line("GDB","gdb");
     line("clangd","clangd",Language::detect());
     page(trUI("文件与运行","Files & Run"),"files");
